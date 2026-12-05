@@ -12,23 +12,9 @@ and saves a print-ready `.3mf` to a shared folder. A grown-up opens it in the sl
 
 ## The flow
 
-```
-kid's browser ──idea──▶ Maker Workshop (FastAPI, :8090, basic auth)
-                          │ 1  word list            ── refused? friendly nudge, nothing drawn
-                          │ 2  Gemma reads the idea ── (Ollama, JSON answer: ok, name, kid_message)
-                          │ 3  idea + fixed "chunky grey clay figurine on white" suffix
-                          ▼
-                        ComfyUI (localhost only) ── Z-Image Turbo: 4 pictures in one batch
-                          │ 4  Gemma looks at each picture; failures are never shown
-kid picks one + size ◀────┘
-                          │ 5  BiRefNet cut-out ─▶ Hunyuan3D 2.1 mesh
-                          │ 6  printprep.py: voxel rebuild → one watertight solid, flat base,
-                          │    scaled by longest side (4 / 6 / 9 cm) → green / yellow / red
-                          ▼
-                        SHARE_DIR/<date> <name> <size>/  {name}.3mf .stl, picture, preview
-                          ▼
-                        slicer on the kid's laptop ─▶ a grown-up presses Print
-```
+![Swimlane diagram of the Maker Workshop flow: the kid types an idea; the workshop runs a word list and Gemma checks the idea (refused ideas get a friendly nudge and nothing is drawn); the workshop adds a fixed clay-toy style; ComfyUI draws 4 pictures with Z-Image Turbo; Gemma checks each picture; the kid picks one and a size; ComfyUI cuts it out and builds a mesh with Hunyuan3D 2.1; print-prep makes it a solid with a flat base and a green, yellow or red verdict; the kid spins it and saves; the files land in the shared Print Box folder and a grown-up prints](docs/flow.png)
+
+<sub>Source: [`docs/flow.svg`](docs/flow.svg). Each row is the machine or service a step runs on; orange steps are safety checks.</sub>
 
 Measured on an RTX 5090: word check ~3 s, 4 pictures ~6 s, picture checks ~5 s, 3D mesh ~22 s,
 print-prep ~20 s. About a minute from idea to a saved model.
