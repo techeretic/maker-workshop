@@ -35,6 +35,11 @@ LOGINS = {  # username -> (password, role); "kid" gets the light content check, 
     os.environ.get("MAKER_USER", "maker"): (os.environ.get("MAKER_PASS", ""), "kid"),
     os.environ.get("ADMIN_USER", "grownup"): (os.environ.get("ADMIN_PASS", ""), "adult"),
 }
+# More kids' logins (same light check): KID_LOGINS=name:password,name2:password2
+for _pair in filter(None, (x.strip() for x in os.environ.get("KID_LOGINS", "").split(","))):
+    _name, _, _pw = _pair.partition(":")
+    if _name.strip() and _pw and _name.strip() not in LOGINS:
+        LOGINS[_name.strip()] = (_pw, "kid")
 PY = os.environ.get("PREP_PYTHON", str(HOME / ".venv/bin/python"))
 SIZES = {"small": 40, "medium": 60, "large": 90}  # mm, longest side
 SUFFIX = ("3D printable model, centered, three-quarter view, plain white background, everything joined into one solid piece, "
