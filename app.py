@@ -10,13 +10,12 @@ Two logins: the kids' login gets a light check (blocks only sexual content and g
 the grown-up login gets no checks. Never talks to the printer. Everything typed, every check result and who did it is
 logged to DATA/log.jsonl.
 """
-import base64, binascii, datetime as dt, json, os, random, re, secrets, shutil, subprocess, threading, time, uuid
+import base64, binascii, datetime as dt, hashlib, hmac, json, os, random, re, secrets, shutil, subprocess, threading, time, uuid
 import urllib.request
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -56,16 +55,45 @@ IMAGE_RULES = (
 DATA.mkdir(parents=True, exist_ok=True)
 (DATA / "sessions").mkdir(exist_ok=True)
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-basic = HTTPBasic()
 gpu = threading.Lock()
 jobs: dict[str, dict] = {}
 
 
-def auth(c: HTTPBasicCredentials = Depends(basic)):
-    for user, (pw, role) in LOGINS.items():
-        if pw and secrets.compare_digest(c.username, user) and secrets.compare_digest(c.password, pw):
-            return {"user": user, "role": role}
-    raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+# Login: a form + signed session cookie (was HTTP basic auth, which browsers can't log out of).
+COOKIE, SESSION_DAYS = "mw_session", 30
+_key_file = DATA / "session.key"
+if not _key_file.exists():
+    _key_file.write_bytes(secrets.token_bytes(32))
+    _key_file.chmod(0o600)
+SESSION_KEY = _key_file.read_bytes()
+
+
+def _sig(user, exp):
+    # the password is part of the signature, so changing a password logs that login out everywhere
+    pw = LOGINS.get(user, ("", ""))[0]
+    return hmac.new(SESSION_KEY, f"{user}|{exp}|{pw}".encode(), hashlib.sha256).hexdigest()
+
+
+def make_cookie(user):
+    exp = int(time.time()) + SESSION_DAYS * 86400
+    return f"{user}|{exp}|{_sig(user, exp)}"
+
+
+def who_from(request: Request):
+    try:
+        user, exp, sig = (request.cookies.get(COOKIE) or "").rsplit("|", 2)
+        if int(exp) > time.time() and user in LOGINS and LOGINS[user][0] and hmac.compare_digest(sig, _sig(user, int(exp))):
+            return {"user": user, "role": LOGINS[user][1]}
+    except ValueError:
+        pass
+    return None
+
+
+def auth(request: Request):
+    who = who_from(request)
+    if not who:
+        raise HTTPException(401, "Please log in again.")
+    return who
 
 
 def log(**kw):
@@ -312,6 +340,34 @@ def health():
         return JSONResponse({"ok": False}, 503)
 
 
+class LoginReq(BaseModel):
+    user: str
+    password: str
+
+
+@app.get("/login")
+def login_page():
+    return FileResponse(HOME / "static" / "login.html")
+
+
+@app.post("/api/login")
+def login(r: LoginReq, response: Response):
+    pw, role = LOGINS.get(r.user.strip(), ("", ""))
+    if not pw or not secrets.compare_digest(r.password, pw):
+        time.sleep(1)  # slows down guessing
+        log(event="login_failed", user=r.user[:40])
+        raise HTTPException(401, "That name or password isn't right.")
+    response.set_cookie(COOKIE, make_cookie(r.user.strip()), max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax")
+    log(event="login", user=r.user.strip())
+    return {"user": r.user.strip(), "role": role}
+
+
+@app.post("/api/logout")
+def logout(response: Response):
+    response.delete_cookie(COOKIE)
+    return {"ok": True}
+
+
 @app.get("/api/me")
 def me(who=Depends(auth)):
     return who
@@ -521,9 +577,11 @@ def part_save(r: PartSaveReq, who=Depends(auth)):
     return {"folder": f"{PARTS_SHARE.name}/{dest.name}", "file": f"{name}.3mf"}
 
 
-@app.get("/", dependencies=[Depends(auth)])
-def index():
-    return FileResponse(HOME / "static" / "index.html")
+@app.get("/")
+def index(request: Request):
+    if not who_from(request):
+        return RedirectResponse("/login", 303)
+    return FileResponse(HOME / "static" / "index.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/favicon.ico", include_in_schema=False)

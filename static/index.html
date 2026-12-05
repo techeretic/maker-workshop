@@ -57,7 +57,9 @@ button:focus-visible,.pic:focus-visible{outline:4px solid var(--yel);outline-off
 .tabs{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}
 .tabs button{font:800 22px "Baloo 2",sans-serif;border:0;border-radius:14px;padding:8px 22px;min-height:54px;cursor:pointer;background:rgba(255,255,255,.18);color:#fff}
 .tabs button[aria-selected=true]{background:#fff;color:var(--ink)}
-.who{margin-left:auto;font:600 15px Nunito,sans-serif;background:rgba(0,0,0,.18);border-radius:999px;padding:6px 14px}
+.acct{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.who{font:600 15px Nunito,sans-serif;background:rgba(0,0,0,.18);border-radius:999px;padding:6px 14px}
+.logout{font:700 16px Nunito,sans-serif;background:#fff;color:var(--ink);border:0;border-radius:12px;padding:8px 16px;min-height:44px;cursor:pointer}
 .params{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px 12px;align-items:center;margin:8px 0 14px}
 .params label{font-size:17px}
 .params input{font:700 18px Nunito,sans-serif;width:100%;padding:6px 8px;border:3px solid #cfe3da;border-radius:10px;color:var(--ink)}
@@ -80,7 +82,7 @@ textarea.small{min-height:80px;font-size:18px}
 <header>
   <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5l17 9v20l-17 9-17-9V14zM7 14l17 9 17-9M24 23v20" fill="none" stroke="#ffd23f" stroke-width="4" stroke-linejoin="round"/></svg>
   <h1>Maker Workshop</h1>
-  <span class="who" id="who" hidden></span>
+  <div class="acct"><span class="who" id="who" hidden></span><button type="button" class="logout" id="logout">Log out</button></div>
 </header>
 <main>
   <div class="tabs" role="tablist" aria-label="Mode">
@@ -207,6 +209,7 @@ const LIGHTS={green:["Ready to print!","It stands up and has no super-thin bits.
 
 async function api(path,body){
   const r=await fetch(path,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
+  if(r.status===401){location.replace("/login");throw new Error("Please log in again.")}
   if(!r.ok){let m="Oops, something went wrong. Try again.";try{const j=await r.json();if(typeof j.detail==="string")m=j.detail}catch(e){}throw new Error(m)}
   return r.json();
 }
@@ -372,7 +375,8 @@ $("newpart").addEventListener("click",()=>{psession=null;show("s-part");$("spec"
 document.querySelectorAll(".pchip").forEach(c=>c.addEventListener("click",()=>{$("spec").value=c.textContent;$("spec").focus()}));
 $("tab-models").addEventListener("click",()=>setMode("models"));
 $("tab-parts").addEventListener("click",()=>setMode("parts"));
-api("/api/me").then(w=>{if(w.role==="adult"){$("who").textContent="Grown-up login: no content checks";$("who").hidden=false}}).catch(()=>{});
+api("/api/me").then(w=>{$("who").textContent=w.role==="adult"?`${w.user}: grown-up, no content checks`:`Logged in as ${w.user}`;$("who").hidden=false}).catch(()=>{});
+$("logout").addEventListener("click",async()=>{try{await fetch("/api/logout",{method:"POST"})}catch(e){}location.replace("/login")});
 
 $("draw").addEventListener("click",draw);
 $("idea").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();draw()}});

@@ -129,6 +129,7 @@ curl -s localhost:8090/health             # {"ok":true}
 
 - Hunyuan3D 2.1 has its own licence (Tencent Hunyuan 3D 2.1 Community License), which excludes the EU,
   UK and South Korea. Check it before you use it.
-- Nothing has been checked here for any use beyond a family's home network. Basic auth over plain
-  HTTP on a LAN is fine for that; don't expose it to the internet.
+- Nothing has been checked here for any use beyond a family's home network. Logins use a form and a
+  signed 30-day session cookie (HttpOnly, SameSite=Lax) over plain HTTP, which is fine on a LAN; don't
+  expose it to the internet. The header has a Log out button so a grown-up can switch logins on a kid's laptop.
 - Code is MIT (see `LICENSE`). `static/vendor/` is three.js (MIT).
