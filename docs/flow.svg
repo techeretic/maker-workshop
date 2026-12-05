@@ -9,7 +9,7 @@
 <text x="48" y="316.0" font-size="17" font-weight="800" fill="#18211d">Maker Workshop</text>
 <text x="48" y="338.0" font-size="13" fill="#5b6b64">FastAPI, :8090, login</text>
 <rect x="30" y="390" width="1840" height="140" rx="12" fill="#eef6f2"/>
-<text x="48" y="456.0" font-size="17" font-weight="800" fill="#18211d">Ollama · Gemma</text>
+<text x="48" y="456.0" font-size="17" font-weight="800" fill="#18211d">Strata · Inkling</text>
 <text x="48" y="478.0" font-size="13" fill="#5b6b64">safety checker</text>
 <text x="48" y="596.0" font-size="17" font-weight="800" fill="#18211d">ComfyUI · GPU</text>
 <text x="48" y="618.0" font-size="13" fill="#5b6b64">localhost only</text>
@@ -49,7 +49,7 @@
 <text x="755.0" y="329.0" text-anchor="middle" font-size="12.5" fill="#5b6b64">chunky grey clay</text>
 <rect x="842" y="557.0" width="122" height="70" rx="12" fill="#ffffff" stroke="#127a5e" stroke-width="2"/>
 <circle cx="844" cy="559.0" r="13" fill="#127a5e"/><text x="844" y="564.0" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">5</text>
-<text x="903.0" y="588.0" text-anchor="middle" font-size="15" font-weight="800" fill="#18211d">Z-Image Turbo</text>
+<text x="903.0" y="588.0" text-anchor="middle" font-size="15" font-weight="800" fill="#18211d">FLUX.2 klein</text>
 <text x="903.0" y="609.0" text-anchor="middle" font-size="12.5" fill="#5b6b64">draws 4 at once</text>
 <text x="903.0" y="647.0" text-anchor="middle" font-size="13" font-weight="800" fill="#127a5e">6 s</text>
 <rect x="990" y="417.0" width="122" height="70" rx="12" fill="#fff3ec" stroke="#e2560b" stroke-width="2.6"/>

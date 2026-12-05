@@ -75,11 +75,11 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
   <div class="figs">
     <div><b>14 s</b><span>idea to 4 checked pictures</span></div>
     <div><b>42 s</b><span>picture to printable model</span></div>
-    <div><b>2</b><span>safety checks by Gemma</span></div>
+    <div><b>2</b><span>safety checks by Inkling</span></div>
     <div><b>0</b><span>things he types leave the house</span></div>
   </div>
   <figure class="map">
-    <div class="dscroll"><svg viewBox="0 0 1100 580" role="img" aria-label="System map: his laptop sends the idea to the Maker Workshop on ai-box; the workshop asks Gemma on the home server to check the words and later the pictures; ComfyUI on ai-box, reachable only from inside ai-box, draws 4 pictures, cuts out the chosen one and builds the 3D model; print-prep makes it printable and saves it to the KidCAD share on TrueNAS; his laptop opens it from the share in Bambu Studio and a grown-up sends it to the P2S printer.">
+    <div class="dscroll"><svg viewBox="0 0 1100 580" role="img" aria-label="System map: his laptop sends the idea to the Maker Workshop on ai-box; the workshop asks Inkling on the home server to check the words and later the pictures; ComfyUI on ai-box, reachable only from inside ai-box, draws 4 pictures, cuts out the chosen one and builds the 3D model; print-prep makes it printable and saves it to the KidCAD share on TrueNAS; his laptop opens it from the share in Bambu Studio and a grown-up sends it to the P2S printer.">
       <defs>
         <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
         <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e2560b"/></marker>
@@ -106,7 +106,7 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
         <!-- comfyui -->
         <rect x="290" y="270" width="450" height="165" rx="12" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="7 6"/>
         <rect x="310" y="300" width="130" height="80" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
-        <text x="375" y="332" text-anchor="middle" font-weight="700">Z-Image Turbo</text>
+        <text x="375" y="332" text-anchor="middle" font-weight="700">FLUX.2 klein</text>
         <text x="375" y="352" text-anchor="middle">draws 4 pictures</text>
         <rect x="455" y="300" width="130" height="80" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
         <text x="520" y="332" text-anchor="middle" font-weight="700">BiRefNet</text>
@@ -119,7 +119,7 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
         <!-- gemma -->
         <rect x="840" y="50" width="240" height="120" rx="14" fill="none" stroke="#e2560b" stroke-width="2.4"/>
         <text x="960" y="86" text-anchor="middle" font-size="16" font-weight="700">Home server</text>
-        <text x="960" y="110" text-anchor="middle">Gemma 4 (Ollama)</text>
+        <text x="960" y="110" text-anchor="middle">Inkling-2-Mini (Strata)</text>
         <text x="960" y="132" text-anchor="middle">safety checker</text>
         <!-- nas -->
         <rect x="840" y="270" width="240" height="120" rx="14" fill="none" stroke="currentColor" stroke-width="2"/>
@@ -176,15 +176,15 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
 
   <section class="step"><img src="img/1-refused.jpg" alt="The same screen with a zombie with blood typed in and a friendly message: let's pick a different idea, how about an animal, a robot or a dragon" loading="lazy">
     <div><h3><span class="num">2</span>The idea gets checked</h3><p>If an idea isn't OK, he gets a friendly nudge instead of pictures, and nothing is drawn.</p>
-      <div class="behind"><b>Behind the scenes</b>First a fixed word list on ai-box (this zombie stopped there, instantly). Then Gemma on the home server reads the idea and answers yes or no, with a kind suggestion. About 3 s.</div></div></section>
+      <div class="behind"><b>Behind the scenes</b>First a fixed word list on ai-box (this zombie stopped there, instantly). Then Inkling on the home server reads the idea and answers yes or no, with a kind suggestion. About 3 s.</div></div></section>
 
   <section class="step"><img src="img/3-wait.jpg" alt="A waiting screen with a spinning orange shape and the text Drawing 4 pictures" loading="lazy">
     <div><h3><span class="num">3</span>4 pictures get drawn</h3><p>He sees what's happening: checking the idea, drawing, checking the pictures.</p>
-      <div class="behind"><b>Behind the scenes</b>The workshop adds hidden wording (below), then asks ComfyUI to draw 4 pictures at once with Z-Image Turbo on the 5090. About 6 s.</div></div></section>
+      <div class="behind"><b>Behind the scenes</b>The workshop adds hidden wording (below), then asks ComfyUI to draw 4 pictures at once with FLUX.2 [klein] 4B on the 5090. About 5 s.</div></div></section>
 
   <section class="step"><img src="img/4-pick.jpg" alt="Pick your favourite screen with four grey clay fox pictures, the second selected, size buttons small medium large, and Make it 3D" loading="lazy">
     <div><h3><span class="num">4</span>He picks his favourite</h3><p>All four passed the picture check. He picks the chunkiest one and a size (longest side 4, 6 or 9 cm).</p>
-      <div class="behind"><b>Behind the scenes</b>Before he saw them, Gemma looked at each picture. Any that weren't a single, friendly toy would have been dropped and never shown. About 5 s for four.</div></div></section>
+      <div class="behind"><b>Behind the scenes</b>Before he saw them, Inkling looked at each picture. Any that weren't a single, friendly toy would have been dropped and never shown. About 5 s for four.</div></div></section>
 
   <section class="step"><img src="img/5-result.jpg" alt="Your 3D model screen: an orange 3D fox he can spin, a green box saying ready to print, size buttons and Save for printing" loading="lazy">
     <div><h3><span class="num">5</span>It becomes a 3D model</h3><p>He can spin it around. The coloured box is the green/yellow/red check from his guide.</p>
@@ -209,7 +209,7 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
 <section class="band" id="safety"><div class="wrap gate">
   <h2>Five checks between his words and the printer</h2>
   <figure>
-    <div class="dscroll"><svg viewBox="0 0 1100 250" role="img" aria-label="Five safety gates in a row: word list, Gemma reads the idea, fixed toy style, Gemma looks at each picture, a grown-up presses Print. Examples: a zombie with blood is stopped at the word list; Pikachu and my teacher as a frog are stopped by Gemma's idea check.">
+    <div class="dscroll"><svg viewBox="0 0 1100 250" role="img" aria-label="Five safety gates in a row: word list, Inkling reads the idea, fixed toy style, Inkling looks at each picture, a grown-up presses Print. Examples: a zombie with blood is stopped at the word list; Pikachu and my teacher as a frog are stopped by Inkling's idea check.">
       <defs><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
       <g font-family="Nunito, sans-serif" font-size="13" fill="currentColor">
         <line x1="10" y1="70" x2="1085" y2="70" stroke="currentColor" stroke-width="2" marker-end="url(#ag)"/>
@@ -219,11 +219,11 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
           <rect x="90" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="#e2560b" stroke-width="2.4"/>
           <text x="165" y="66" text-anchor="middle" font-weight="700">Word list</text><text x="165" y="86" text-anchor="middle">on ai-box</text>
           <rect x="290" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="#e2560b" stroke-width="2.4"/>
-          <text x="365" y="66" text-anchor="middle" font-weight="700">Gemma reads</text><text x="365" y="86" text-anchor="middle">the idea</text>
+          <text x="365" y="66" text-anchor="middle" font-weight="700">Inkling reads</text><text x="365" y="86" text-anchor="middle">the idea</text>
           <rect x="490" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="currentColor" stroke-width="2"/>
           <text x="565" y="66" text-anchor="middle" font-weight="700">Fixed toy style</text><text x="565" y="86" text-anchor="middle">hidden wording</text>
           <rect x="690" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="#e2560b" stroke-width="2.4"/>
-          <text x="765" y="66" text-anchor="middle" font-weight="700">Gemma looks at</text><text x="765" y="86" text-anchor="middle">each picture</text>
+          <text x="765" y="66" text-anchor="middle" font-weight="700">Inkling looks at</text><text x="765" y="86" text-anchor="middle">each picture</text>
           <rect x="890" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="currentColor" stroke-width="2"/>
           <text x="965" y="66" text-anchor="middle" font-weight="700">You press</text><text x="965" y="86" text-anchor="middle">Print</text>
         </g>
@@ -243,7 +243,7 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
         <text x="965" y="190" text-anchor="middle" fill="var(--mute)">without you</text>
       </g>
     </svg></div>
-    <figcaption>Orange boxes are automatic checks. If Gemma can't be reached, the workshop refuses to draw anything (it fails closed). These examples are real answers from the test.</figcaption>
+    <figcaption>Orange boxes are automatic checks. If Inkling can't be reached, the workshop refuses to draw anything (it fails closed). These examples are real answers from the test.</figcaption>
   </figure>
 </div></section>
 
@@ -255,7 +255,7 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
 
 <section class="band" id="files"><div class="wrap">
   <h2>What lands in the Print Box</h2>
-  <p>One folder per saved model, named with the date, the name Gemma gave the idea, and the size: for example <code>Workshop/2026-12-05 sleepy-fox medium/</code>.</p>
+  <p>One folder per saved model, named with the date, the name Inkling gave the idea, and the size: for example <code>Workshop/2026-12-05 sleepy-fox medium/</code>.</p>
   <div class="scroll"><table class="stack">
     <thead><tr><th>File</th><th>What it is</th><th>Open it with</th></tr></thead>
     <tbody>
@@ -275,12 +275,12 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
       <li>Finder → Go → Connect to Server → <code>smb://nas/KidCAD</code>. Add it to the sidebar and rename it in your head to Print Box.</li>
       <li>Install Bambu Studio and add the P2S.</li></ul></div>
     <div class="card"><h3>Keep an eye on it</h3><ul>
-      <li>Every idea, every check result and every save is logged: ai-box <code>~/maker/data/log.jsonl</code>. Pictures Gemma blocked are kept there for you, never shown to him.</li>
+      <li>Every idea, every check result and every save is logged: ai-box <code>~/maker/data/log.jsonl</code>. Pictures Inkling blocked are kept there for you, never shown to him.</li>
       <li>Work-in-progress is deleted after 14 days; saved models stay on the NAS.</li>
       <li>Homepage has a Maker Workshop tile with a health check.</li></ul></div>
     <div class="card"><h3>If something breaks</h3><ul>
       <li>"The workshop got stuck": <code>sudo systemctl restart maker-workshop comfyui</code> on ai-box.</li>
-      <li>Ideas all refused: Gemma (the <code>ollama-gemma4</code> container on the home server) is probably down.</li>
+      <li>Ideas all refused: Inkling (the <code>strata-inkling</code> service on the home server) is probably down.</li>
       <li>ComfyUI's own editor is localhost-only now: <code>ssh -L 8188:localhost:8188 ai-box</code>, then open <code>http://localhost:8188</code>.</li></ul></div>
   </div>
 </div></section>

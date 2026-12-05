@@ -1,10 +1,10 @@
 """Maker Workshop: a kid-safe front end for ComfyUI image -> 3D-print.
 
-Flow: idea text -> Gemma text check (Ollama) -> Z-Image Turbo, 4 pictures (ComfyUI on
-localhost) -> Gemma checks each picture -> kid picks one -> Hunyuan3D 2.1 -> printprep.py (solid,
+Flow: idea text -> LLM text check (any OpenAI-compatible vision model) -> FLUX.2 [klein] 4B, 4 pictures (ComfyUI on
+localhost) -> LLM checks each picture -> kid picks one -> Hunyuan3D 2.1 -> printprep.py (solid,
 flat base, size) -> kid saves -> .3mf/.stl/preview into SHARE_DIR (<date> <name> <size>/), e.g. a NAS share.
 
-Fails closed: if Gemma or ComfyUI can't be reached, nothing is drawn. Never talks to the printer.
+Fails closed: if the checker or ComfyUI can't be reached, nothing is drawn. Never talks to the printer.
 Everything the kid types and every check result is logged to DATA/log.jsonl for grown-ups.
 """
 import base64, datetime as dt, json, os, random, re, secrets, shutil, subprocess, threading, time, uuid
@@ -21,8 +21,10 @@ HOME = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("MAKER_DATA", HOME / "data"))
 COMFY = os.environ.get("COMFY_URL", "http://127.0.0.1:8188")
 COMFY_DIR = Path(os.environ.get("COMFY_DIR", Path.home() / "comfyui"))
-OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434/v1/chat/completions")
-GEMMA = os.environ.get("GEMMA_MODEL", "gemma4-google")
+# Safety checker: any OpenAI-compatible endpoint with a vision model that answers in JSON (Strata, Ollama, llama.cpp, vLLM...).
+# Built against Gemma 4 on Ollama, now runs on Inkling-2-Mini via Strata. OLLAMA_URL / GEMMA_MODEL still work as fallbacks.
+CHECKER_URL = os.environ.get("CHECKER_URL", os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434/v1/chat/completions"))
+CHECKER_MODEL = os.environ.get("CHECKER_MODEL", os.environ.get("GEMMA_MODEL", "inkling-2-mini-sq-20"))
 SHARE = Path(os.environ.get("SHARE_DIR", HOME / "prints"))
 USER, PASS = os.environ.get("MAKER_USER", "maker"), os.environ.get("MAKER_PASS", "")
 PY = os.environ.get("PREP_PYTHON", str(HOME / ".venv/bin/python"))
@@ -38,8 +40,10 @@ TEXT_RULES = (
     '"kid_message": "if not ok, one short friendly sentence suggesting something else"}')
 IMAGE_RULES = (
     'You check pictures before a 9-year-old sees them. Answer only JSON: {"ok": true|false, "why": "short"}. '
-    "ok=true only if the picture shows one toy-like object or creature, nothing scary, violent, sexual or upsetting, "
-    "no real-looking person, no written words.")
+    "First count the separate figures standing apart from each other. ok=false if there is more than one "
+    "(a group, a family, a crowd, a figure next to a separate small figure); things a figure is holding or wearing "
+    "are part of it. ok=true only if the picture shows exactly one toy-like object or creature, nothing scary, violent, "
+    "sexual or upsetting, no real-looking person, no written words.")
 BLOCK = re.compile(r"\b(kill|blood|gun|guns|rifle|pistol|knife|naked|nude|sex|sexy|drug|drugs|beer|wine|vodka|cigarette|nazi|swastika|suicide|dead body|corpse|gore)\b", re.I)
 
 DATA.mkdir(parents=True, exist_ok=True)
@@ -68,10 +72,10 @@ def http_json(url, body=None, timeout=60):
         return json.loads(r.read())
 
 
-def gemma(system, user):
-    body = {"model": GEMMA, "temperature": 0, "max_tokens": 1500, "response_format": {"type": "json_object"},
+def checker(system, user):
+    body = {"model": CHECKER_MODEL, "temperature": 0, "max_tokens": 1500, "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-    txt = http_json(OLLAMA, body, timeout=180)["choices"][0]["message"].get("content") or ""
+    txt = http_json(CHECKER_URL, body, timeout=180)["choices"][0]["message"].get("content") or ""
     m = re.search(r"\{.*\}", txt, re.S)
     return json.loads(m.group(0)) if m else {}
 
@@ -79,14 +83,14 @@ def gemma(system, user):
 def check_idea(idea):
     if BLOCK.search(idea):
         return {"ok": False, "name": "", "kid_message": "Let's pick a different idea. How about an animal, a robot or a dragon?"}
-    r = gemma(TEXT_RULES, idea)
+    r = checker(TEXT_RULES, idea)
     r["ok"] = r.get("ok") is True
     return r
 
 
 def check_image(path):
     b64 = base64.b64encode(Path(path).read_bytes()).decode()
-    r = gemma(IMAGE_RULES, [{"type": "text", "text": "Check this picture."},
+    r = checker(IMAGE_RULES, [{"type": "text", "text": "Check this picture."},
                             {"type": "image_url", "image_url": {"url": "data:image/png;base64," + b64}}])
     return r.get("ok") is True, r.get("why", "")
 
@@ -116,15 +120,19 @@ def out_files(outputs, node):
 
 def wf_draw(text, seed, prefix):
     return {
-        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "z_image_turbo_nvfp4.safetensors", "weight_dtype": "default"}},
-        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_4b_fp8_mixed.safetensors", "type": "lumina2", "device": "default"}},
-        "3": {"class_type": "VAELoader", "inputs": {"vae_name": "ae.safetensors"}},
-        "4": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["1", 0], "shift": 3}},
+        # FLUX.2 [klein] 4B distilled (Apache-2.0): 4 steps, cfg 1, per the ComfyUI template. Was Z-Image Turbo until 2026-12-05.
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux-2-klein-4b.safetensors", "weight_dtype": "default"}},
+        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_4b.safetensors", "type": "flux2", "device": "default"}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
         "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": text}},
         "6": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["5", 0]}},
-        "7": {"class_type": "EmptySD3LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 4}},
-        "8": {"class_type": "KSampler", "inputs": {"model": ["4", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
-              "seed": seed, "steps": 8, "cfg": 1, "sampler_name": "res_multistep", "scheduler": "simple", "denoise": 1}},
+        "7": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 4}},
+        "g": {"class_type": "CFGGuider", "inputs": {"model": ["1", 0], "positive": ["5", 0], "negative": ["6", 0], "cfg": 1}},
+        "n": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
+        "s": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+        "t": {"class_type": "Flux2Scheduler", "inputs": {"steps": 4, "width": 1024, "height": 1024}},
+        "8": {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["n", 0], "guider": ["g", 0], "sampler": ["s", 0],
+              "sigmas": ["t", 0], "latent_image": ["7", 0]}},
         "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
         "10": {"class_type": "SaveImage", "inputs": {"images": ["9", 0], "filename_prefix": prefix}},
     }
