@@ -1,0 +1,11 @@
+fastapi>=0.165
+uvicorn>=0.55
+pydantic>=2.14
+# printprep.py
+numpy>=2.5
+scipy>=1.18
+scikit-image>=0.26
+trimesh>=5.2
+manifold3d>=3.5
+fast-simplification>=0.2
+matplotlib>=3.11

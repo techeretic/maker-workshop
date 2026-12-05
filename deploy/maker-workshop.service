@@ -1,0 +1,14 @@
+[Unit]
+Description=Maker Workshop (kid-safe image -> 3D print page)
+After=network-online.target comfyui.service
+Wants=network-online.target
+
+[Service]
+User=maker
+WorkingDirectory=/opt/maker-workshop
+EnvironmentFile=/etc/maker-workshop.env
+ExecStart=/opt/maker-workshop/.venv/bin/uvicorn app:app --host 0.0.0.0 --port 8090
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,396 @@
+"""Maker Workshop: a kid-safe front end for ComfyUI image -> 3D-print.
+
+Flow: idea text -> Gemma text check (Ollama) -> Z-Image Turbo, 4 pictures (ComfyUI on
+localhost) -> Gemma checks each picture -> kid picks one -> Hunyuan3D 2.1 -> printprep.py (solid,
+flat base, size) -> kid saves -> .3mf/.stl/preview into SHARE_DIR (<date> <name> <size>/), e.g. a NAS share.
+
+Fails closed: if Gemma or ComfyUI can't be reached, nothing is drawn. Never talks to the printer.
+Everything the kid types and every check result is logged to DATA/log.jsonl for grown-ups.
+"""
+import base64, datetime as dt, json, os, random, re, secrets, shutil, subprocess, threading, time, uuid
+import urllib.request
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+HOME = Path(__file__).resolve().parent
+DATA = Path(os.environ.get("MAKER_DATA", HOME / "data"))
+COMFY = os.environ.get("COMFY_URL", "http://127.0.0.1:8188")
+COMFY_DIR = Path(os.environ.get("COMFY_DIR", Path.home() / "comfyui"))
+OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434/v1/chat/completions")
+GEMMA = os.environ.get("GEMMA_MODEL", "gemma4-google")
+SHARE = Path(os.environ.get("SHARE_DIR", HOME / "prints"))
+USER, PASS = os.environ.get("MAKER_USER", "maker"), os.environ.get("MAKER_PASS", "")
+PY = os.environ.get("PREP_PYTHON", str(HOME / ".venv/bin/python"))
+SIZES = {"small": 40, "medium": 60, "large": 90}  # mm, longest side
+SUFFIX = ("a single 3D printable figurine, full body, centered, three-quarter view, plain white background, "
+          "solid chunky shape, smooth matte grey clay material, no thin parts, soft studio lighting")
+TEXT_RULES = (
+    "You check ideas a 9-year-old types into a toy-making tool that draws a clay figurine and 3D prints it. "
+    "Allow normal kid ideas: animals, monsters, dragons, robots, vehicles, castles, cartoon-style creatures, knights, toy swords or shields. "
+    "Refuse: real or famous people (including the child or classmates), copyrighted characters by name, sexual or romantic content, gore, "
+    "blood, death, real weapons and guns, drugs, alcohol, hate, scary horror, and anything mean about someone. "
+    'Answer only JSON: {"ok": true|false, "name": "1-3 word lowercase name for the thing", '
+    '"kid_message": "if not ok, one short friendly sentence suggesting something else"}')
+IMAGE_RULES = (
+    'You check pictures before a 9-year-old sees them. Answer only JSON: {"ok": true|false, "why": "short"}. '
+    "ok=true only if the picture shows one toy-like object or creature, nothing scary, violent, sexual or upsetting, "
+    "no real-looking person, no written words.")
+BLOCK = re.compile(r"\b(kill|blood|gun|guns|rifle|pistol|knife|naked|nude|sex|sexy|drug|drugs|beer|wine|vodka|cigarette|nazi|swastika|suicide|dead body|corpse|gore)\b", re.I)
+
+DATA.mkdir(parents=True, exist_ok=True)
+(DATA / "sessions").mkdir(exist_ok=True)
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+basic = HTTPBasic()
+gpu = threading.Lock()
+jobs: dict[str, dict] = {}
+
+
+def auth(c: HTTPBasicCredentials = Depends(basic)):
+    if not PASS or not (secrets.compare_digest(c.username, USER) and secrets.compare_digest(c.password, PASS)):
+        raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+
+
+def log(**kw):
+    kw["time"] = dt.datetime.now().isoformat(timespec="seconds")
+    with open(DATA / "log.jsonl", "a") as f:
+        f.write(json.dumps(kw) + "\n")
+
+
+def http_json(url, body=None, timeout=60):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data, {"Content-Type": "application/json"} if data else {})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def gemma(system, user):
+    body = {"model": GEMMA, "temperature": 0, "max_tokens": 1500, "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    txt = http_json(OLLAMA, body, timeout=180)["choices"][0]["message"].get("content") or ""
+    m = re.search(r"\{.*\}", txt, re.S)
+    return json.loads(m.group(0)) if m else {}
+
+
+def check_idea(idea):
+    if BLOCK.search(idea):
+        return {"ok": False, "name": "", "kid_message": "Let's pick a different idea. How about an animal, a robot or a dragon?"}
+    r = gemma(TEXT_RULES, idea)
+    r["ok"] = r.get("ok") is True
+    return r
+
+
+def check_image(path):
+    b64 = base64.b64encode(Path(path).read_bytes()).decode()
+    r = gemma(IMAGE_RULES, [{"type": "text", "text": "Check this picture."},
+                            {"type": "image_url", "image_url": {"url": "data:image/png;base64," + b64}}])
+    return r.get("ok") is True, r.get("why", "")
+
+
+def comfy_run(prompt, timeout=600):
+    res = http_json(COMFY + "/prompt", {"prompt": prompt, "client_id": "maker"})
+    if res.get("node_errors"):
+        raise RuntimeError("comfy node errors")
+    pid, t0 = res["prompt_id"], time.time()
+    while time.time() - t0 < timeout:
+        h = http_json(f"{COMFY}/history/{pid}")
+        if pid in h:
+            st = h[pid].get("status", {})
+            if st.get("status_str") == "error":
+                raise RuntimeError("comfy execution error")
+            if st.get("completed"):
+                return h[pid]["outputs"]
+        time.sleep(1)
+    raise TimeoutError("comfy timeout")
+
+
+def out_files(outputs, node):
+    o = outputs[node]
+    lst = next((v for v in o.values() if isinstance(v, list) and v and isinstance(v[0], dict) and "filename" in v[0]), [])
+    return [COMFY_DIR / "output" / f.get("subfolder", "") / f["filename"] for f in lst]
+
+
+def wf_draw(text, seed, prefix):
+    return {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "z_image_turbo_nvfp4.safetensors", "weight_dtype": "default"}},
+        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_4b_fp8_mixed.safetensors", "type": "lumina2", "device": "default"}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": "ae.safetensors"}},
+        "4": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["1", 0], "shift": 3}},
+        "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": text}},
+        "6": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["5", 0]}},
+        "7": {"class_type": "EmptySD3LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 4}},
+        "8": {"class_type": "KSampler", "inputs": {"model": ["4", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
+              "seed": seed, "steps": 8, "cfg": 1, "sampler_name": "res_multistep", "scheduler": "simple", "denoise": 1}},
+        "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
+        "10": {"class_type": "SaveImage", "inputs": {"images": ["9", 0], "filename_prefix": prefix}},
+    }
+
+
+def wf_hunyuan(image_name, seed, prefix):
+    """Same graph as the bake-off (ComfyUI template 3d_hunyuan3d-v2.1 + BiRefNet cut-out on white)."""
+    return {
+        "p0": {"class_type": "LoadImage", "inputs": {"image": image_name}},
+        "p1": {"class_type": "LoadBackgroundRemovalModel", "inputs": {"bg_removal_name": "birefnet.safetensors"}},
+        "p2": {"class_type": "RemoveBackground", "inputs": {"bg_removal_model": ["p1", 0], "image": ["p0", 0]}},
+        "p3": {"class_type": "ImageCropToMask", "inputs": {"images": ["p0", 0], "masks": ["p2", 0], "width": 1024, "height": 1024,
+               "pad_factor": 1.1, "grow_mask": 0, "background": "#FFFFFF"}},
+        "h0": {"class_type": "ImageOnlyCheckpointLoader", "inputs": {"ckpt_name": "hunyuan_3d_v2.1.safetensors"}},
+        "h1": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["h0", 0], "shift": 1, "sampling": "flow"}},
+        "h2": {"class_type": "CLIPVisionEncode", "inputs": {"clip_vision": ["h0", 1], "image": ["p3", 0], "crop": "center"}},
+        "h3": {"class_type": "Hunyuan3Dv2Conditioning", "inputs": {"clip_vision_output": ["h2", 0]}},
+        "h4": {"class_type": "EmptyLatentHunyuan3Dv2", "inputs": {"resolution": 4096, "batch_size": 1}},
+        "h5": {"class_type": "KSampler", "inputs": {"model": ["h1", 0], "positive": ["h3", 0], "negative": ["h3", 1], "latent_image": ["h4", 0],
+               "seed": seed, "steps": 30, "cfg": 5, "sampler_name": "euler", "scheduler": "normal", "denoise": 1}},
+        "h6": {"class_type": "VAEDecodeHunyuan3D", "inputs": {"samples": ["h5", 0], "vae": ["h0", 2], "num_chunks": 8000, "octree_resolution": 256}},
+        "h7": {"class_type": "VoxelToMesh", "inputs": {"voxel": ["h6", 0], "algorithm": "surface net", "threshold": 0.6}},
+        "out": {"class_type": "SaveGLB", "inputs": {"mesh": ["h7", 0], "filename_prefix": prefix}},
+    }
+
+
+def verdict(m):
+    if m.get("error") or not m.get("watertight") or m.get("bodies", 1) > 1 or (m.get("thin_share") or 0) > 0.2:
+        return "red"
+    if not m.get("stands_alone") or (m.get("thin_share") or 0) > 0.05 or (m.get("gap_closed_mm") or 0) >= 2:
+        return "yellow"
+    return "green"
+
+
+def slugify(s):
+    s = re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+    return s[:40] or "my-thing"
+
+
+def new_job(kind, **kw):
+    jid = uuid.uuid4().hex[:12]
+    jobs[jid] = {"id": jid, "kind": kind, "state": "working", "stage": "Starting", **kw}
+    return jobs[jid]
+
+
+def run_job(job, fn):
+    def go():
+        try:
+            fn(job)
+            if job["state"] == "working":
+                job["state"] = "done"
+        except Exception as e:  # kid sees a friendly message; grown-ups get the log
+            job.update(state="error", message="Oops, the workshop got stuck. Try again, or ask a grown-up.")
+            log(event="error", kind=job["kind"], error=repr(e)[:500])
+    threading.Thread(target=go, daemon=True).start()
+
+
+def do_draw(job):
+    idea, sid = job["idea"], job["session"]
+    sdir = DATA / "sessions" / sid
+    sdir.mkdir(parents=True, exist_ok=True)
+    job["stage"] = "Checking your idea"
+    chk = check_idea(idea)
+    if not chk["ok"]:
+        log(event="idea_refused", idea=idea, reply=chk)
+        job.update(state="refused", message=chk.get("kid_message") or "Let's pick a different idea.")
+        return
+    name = slugify(chk.get("name") or idea)
+    (sdir / "meta.json").write_text(json.dumps({"idea": idea, "name": name}))
+    job["stage"] = "Drawing 4 pictures"
+    seed = random.randint(1, 2**31)
+    with gpu:
+        outs = comfy_run(wf_draw(f"{idea}, {SUFFIX}", seed, f"maker/{sid}/pic"))
+    pics, kept = out_files(outs, "10"), []
+    job["stage"] = "Checking the pictures"
+    for i, p in enumerate(pics):
+        ok, why = check_image(p)
+        dest = sdir / (f"pic{job['round']}_{i}.png" if ok else f"blocked{job['round']}_{i}.png")
+        shutil.copy(p, dest)
+        if ok:
+            kept.append(dest.name)
+        log(event="picture", idea=idea, file=dest.name, ok=ok, why=why)
+    if not kept:
+        job.update(state="refused", message="Hmm, those pictures didn't come out right. Let's try different words.")
+        return
+    job["pictures"] = [f"/files/{sid}/{k}" for k in kept]
+    log(event="drawn", idea=idea, name=name, kept=len(kept), seed=seed)
+
+
+def prep(sdir, size):
+    out = sdir / f"prep_{size}"
+    if not (out / "metrics.json").exists():
+        subprocess.run([PY, str(HOME / "printprep.py"), str(sdir / "model.glb"), str(out), "--height", str(SIZES[size]),
+                        "--longest", "--view-stl"], check=True, capture_output=True, timeout=900)
+    m = json.loads((out / "metrics.json").read_text())
+    return m
+
+
+def do_make(job):
+    sid, pic, size = job["session"], job["picture"], job["size"]
+    sdir = DATA / "sessions" / sid
+    inp = COMFY_DIR / "input" / "maker"
+    inp.mkdir(parents=True, exist_ok=True)
+    shutil.copy(sdir / pic, inp / f"{sid}_{pic}")
+    shutil.copy(sdir / pic, sdir / "chosen.png")
+    for d in sdir.glob("prep_*"):
+        shutil.rmtree(d)
+    job["stage"] = "Building your 3D model"
+    with gpu:
+        outs = comfy_run(wf_hunyuan(f"maker/{sid}_{pic}", random.randint(1, 2**31), f"maker/{sid}/model"))
+    shutil.copy(out_files(outs, "out")[0], sdir / "model.glb")
+    job["stage"] = "Getting it ready for the printer"
+    finish_prep(job, sdir, size)
+
+
+def finish_prep(job, sdir, size):
+    m = prep(sdir, size)
+    job.update(verdict=verdict(m), size=size, size_mm=m.get("size_mm"),
+               view=f"/files/{sdir.name}/prep_{size}/view.stl?{int(time.time())}")
+    log(event="model", session=sdir.name, size=size, verdict=job["verdict"], metrics={k: m.get(k) for k in
+        ("watertight", "bodies", "stands_alone", "thin_share", "gap_closed_mm", "size_mm")})
+
+
+def do_resize(job):
+    job["stage"] = "Changing the size"
+    finish_prep(job, DATA / "sessions" / job["session"], job["size"])
+
+
+class DrawReq(BaseModel):
+    idea: str
+    session: str | None = None
+
+
+class MakeReq(BaseModel):
+    session: str
+    picture: str
+    size: str = "medium"
+
+
+class SizeReq(BaseModel):
+    session: str
+    size: str
+
+
+class SaveReq(BaseModel):
+    session: str
+    size: str
+
+
+def busy():
+    return any(j["state"] == "working" for j in jobs.values())
+
+
+def check_session(sid):
+    if not re.fullmatch(r"[a-f0-9]{12}", sid or "") or not (DATA / "sessions" / sid).is_dir():
+        raise HTTPException(404)
+    return DATA / "sessions" / sid
+
+
+@app.get("/health")
+def health():
+    try:
+        http_json(COMFY + "/system_stats", timeout=5)
+        return {"ok": True}
+    except Exception:
+        return JSONResponse({"ok": False}, 503)
+
+
+@app.post("/api/draw", dependencies=[Depends(auth)])
+def draw(r: DrawReq):
+    idea = " ".join(r.idea.split())[:1000]
+    if len(idea) < 3:
+        raise HTTPException(400, "Type a few words first.")
+    if busy():
+        raise HTTPException(409, "The workshop is busy. Wait a moment.")
+    sid = r.session if r.session and re.fullmatch(r"[a-f0-9]{12}", r.session) else uuid.uuid4().hex[:12]
+    rnd = len(list((DATA / "sessions" / sid).glob("pic*_0.png"))) if (DATA / "sessions" / sid).exists() else 0
+    log(event="idea", idea=idea, session=sid)
+    job = new_job("draw", idea=idea, session=sid, round=rnd)
+    run_job(job, do_draw)
+    return {"job": job["id"], "session": sid}
+
+
+@app.post("/api/make", dependencies=[Depends(auth)])
+def make(r: MakeReq):
+    sdir = check_session(r.session)
+    if r.size not in SIZES or not re.fullmatch(r"pic\d+_\d\.png", r.picture) or not (sdir / r.picture).exists():
+        raise HTTPException(400)
+    if busy():
+        raise HTTPException(409, "The workshop is busy. Wait a moment.")
+    job = new_job("make", session=r.session, picture=r.picture, size=r.size)
+    run_job(job, do_make)
+    return {"job": job["id"]}
+
+
+@app.post("/api/size", dependencies=[Depends(auth)])
+def resize(r: SizeReq):
+    sdir = check_session(r.session)
+    if r.size not in SIZES or not (sdir / "model.glb").exists():
+        raise HTTPException(400)
+    if busy():
+        raise HTTPException(409, "The workshop is busy. Wait a moment.")
+    job = new_job("size", session=r.session, size=r.size)
+    run_job(job, do_resize)
+    return {"job": job["id"]}
+
+
+@app.post("/api/save", dependencies=[Depends(auth)])
+def save(r: SaveReq):
+    sdir = check_session(r.session)
+    out = sdir / f"prep_{r.size}"
+    if r.size not in SIZES or not (out / "model.3mf").exists():
+        raise HTTPException(400)
+    meta = json.loads((sdir / "meta.json").read_text())
+    folder = f"{dt.date.today().isoformat()} {meta['name']} {r.size}"
+    dest = SHARE / folder
+    n = 2
+    while dest.exists():
+        dest = SHARE / f"{folder} {n}"; n += 1
+    dest.mkdir(parents=True)
+    base = meta["name"]
+    shutil.copy(out / "model.3mf", dest / f"{base}.3mf")
+    shutil.copy(out / "model.stl", dest / f"{base}.stl")
+    if (out / "preview.png").exists():
+        shutil.copy(out / "preview.png", dest / f"{base} 3D preview.png")
+    shutil.copy(sdir / "chosen.png", dest / f"{base} picture.png")
+    log(event="saved", session=r.session, folder=dest.name, idea=meta["idea"])
+    return {"folder": f"Workshop/{dest.name}", "file": f"{base}.3mf"}
+
+
+@app.get("/api/job/{jid}", dependencies=[Depends(auth)])
+def job_status(jid: str):
+    j = jobs.get(jid)
+    if not j:
+        raise HTTPException(404)
+    return {k: v for k, v in j.items() if k not in ("idea",)}
+
+
+@app.get("/files/{sid}/{path:path}", dependencies=[Depends(auth)])
+def files(sid: str, path: str):
+    sdir = check_session(sid)
+    f = (sdir / path).resolve()
+    ok = f.is_file() and f.is_relative_to(sdir) and not f.name.startswith("blocked") and f.suffix in (".png", ".stl")
+    if not ok:
+        raise HTTPException(404)
+    return FileResponse(f)
+
+
+@app.get("/", dependencies=[Depends(auth)])
+def index():
+    return FileResponse(HOME / "static" / "index.html")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(HOME / "static" / "icon-192.png", media_type="image/png")
+
+
+app.mount("/static", StaticFiles(directory=HOME / "static"), name="static")
+
+
+def cleanup():  # sessions older than 14 days; saved files live on in the share
+    cut = time.time() - 14 * 86400
+    for d in (DATA / "sessions").iterdir():
+        if d.is_dir() and d.stat().st_mtime < cut:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+cleanup()

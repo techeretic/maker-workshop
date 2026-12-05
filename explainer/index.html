@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Maker Workshop works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clear explainer for a technical parent: what happens, on which machine, how long, what keeps it safe.
+   IDEA: the workshop's own cutting mat. The system map is drawn like a plan pinned to it, each machine a cut-out card.
+   PICTURE: one large system map with numbered, labelled hops from his laptop to the printer; then real screenshots per step.
+   COLOUR and TYPE: mat green and white like the kid page, orange for the safety checks; Baloo 2 headings, Nunito text.
+   LAYOUT: title + key figures + map in the first screen; steps with screenshots; the hidden prompt; safety gates; timing bars; files; grown-up notes. */
+:root{color-scheme:light dark;--bg:light-dark(#f6faf8,#0f1714);--card:light-dark(#ffffff,#18231f);--ink:light-dark(#18211d,#ecf3ef);--mute:light-dark(#4d5e57,#a7b8b0);--line:light-dark(#d5e4dd,#2a3a33);--mat:light-dark(#127a5e,#0b4a39);--grid:rgba(255,255,255,.12);--or:light-dark(#d4500a,#ff8a3d);--soft:light-dark(#eef6f2,#1d2b26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0 0 12px;text-wrap:balance}
+h1{font-size:clamp(34px,4.6vw,52px);font-weight:800}
+h2{font-size:clamp(28px,3.2vw,38px);font-weight:800}
+h3{font-size:22px;font-weight:600}
+p{margin:0 0 12px;max-width:68ch}
+.mat{background-color:var(--mat);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:32px 32px;color:#fff}
+.mat .lede{color:#e3f2ec;font-size:18px}
+.figs{display:flex;flex-wrap:wrap;gap:12px 34px;margin:18px 0 22px}
+.figs b{display:block;font:800 clamp(30px,3.4vw,40px)/1 "Baloo 2",sans-serif;color:#ffd23f}
+.figs span{font-size:14px;color:#d3ebe1}
+figure{margin:0}
+.map{background:var(--card);color:var(--ink);border-radius:20px;padding:clamp(10px,2vw,22px);box-shadow:0 10px 0 rgba(0,0,0,.18)}
+.map svg{display:block;width:100%;height:auto}
+figcaption{font-size:15px;color:var(--mute);margin-top:10px}
+.map figcaption{color:var(--mute)}
+.dscroll{overflow-x:auto}.dscroll svg{min-width:760px}
+.scroll{overflow-x:auto}
+.links{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+.links a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:var(--soft)}
+@media(min-width:900px){.links{position:sticky;top:0;z-index:3}}
+.step{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:center;padding:26px 0;border-top:1px solid var(--line)}
+.step img{display:block;width:100%;border-radius:14px;box-shadow:0 6px 0 rgba(0,0,0,.12)}
+.num{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--or);color:#fff;font:800 22px "Baloo 2",sans-serif;margin-right:10px;vertical-align:middle}
+.behind{background:var(--soft);border-radius:14px;padding:12px 16px;font-size:16px}
+.behind b{display:block;font:600 16px "Baloo 2",sans-serif;color:var(--mute)}
+.prompt{background:var(--card);border-radius:16px;padding:18px 20px;font-size:18px;line-height:1.5;border:2px solid var(--line)}
+.prompt .his{background:#ffd23f;color:#18211d;padding:1px 6px;border-radius:6px;font-weight:700}
+.prompt .add{color:var(--mute)}
+.pics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,2fr);gap:10px;margin-top:16px;align-items:center}
+.pics img{display:block;width:100%;border-radius:12px;background:#fff}
+.gate svg{display:block;width:100%;height:auto}
+.bars{display:grid;gap:10px;margin-top:10px}
+.bar{display:grid;grid-template-columns:11em minmax(0,1fr) 4em;gap:12px;align-items:center}
+.bar .t{height:26px;border-radius:7px;background:var(--line);overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--mat)}
+.bar .t i.or{background:var(--or)}
+.bar .t i.kid{background:repeating-linear-gradient(45deg,var(--line),var(--line) 6px,var(--soft) 6px,var(--soft) 12px)}
+.bar .s{text-align:right;font-weight:700;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:700}
+code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere;font-size:15px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:clamp(18px,3vw,36px)}
+.card{background:var(--card);border-radius:18px;padding:20px}
+.card ul{margin:0;padding-left:1.1em}.card li{margin:0 0 8px}
+@media(max-width:800px){.step{grid-template-columns:minmax(0,1fr)}.pics{grid-template-columns:repeat(2,minmax(0,1fr))}.pics .big{grid-column:1/-1}}
+@media(max-width:600px){.bar{grid-template-columns:7.5em minmax(0,1fr) 3.2em;font-size:14px}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:700;color:var(--mute)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band mat"><div class="wrap">
+  <h1>One idea, four machines, about a minute</h1>
+  <p class="lede">A kid types an idea on their laptop. Behind the scenes, it hops between a GPU box, a home server and a NAS before it comes back as a 3D model, ready to print. Here is every hop, with the real screens and timings from a test run.</p>
+  <div class="figs">
+    <div><b>14 s</b><span>idea to 4 checked pictures</span></div>
+    <div><b>42 s</b><span>picture to printable model</span></div>
+    <div><b>2</b><span>safety checks by Gemma</span></div>
+    <div><b>0</b><span>things he types leave the house</span></div>
+  </div>
+  <figure class="map">
+    <div class="dscroll"><svg viewBox="0 0 1100 580" role="img" aria-label="System map: his laptop sends the idea to the Maker Workshop on ai-box; the workshop asks Gemma on the home server to check the words and later the pictures; ComfyUI on ai-box, reachable only from inside ai-box, draws 4 pictures, cuts out the chosen one and builds the 3D model; print-prep makes it printable and saves it to the KidCAD share on TrueNAS; his laptop opens it from the share in Bambu Studio and a grown-up sends it to the P2S printer.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e2560b"/></marker>
+      </defs>
+      <g font-family="Nunito, sans-serif" font-size="13" fill="currentColor">
+        <!-- ai-box frame -->
+        <rect x="260" y="50" width="510" height="410" rx="18" fill="none" stroke="currentColor" stroke-width="2"/>
+        <text x="280" y="80" font-size="17" font-weight="700">ai-box · RTX 5090</text>
+        <!-- laptop -->
+        <rect x="20" y="180" width="180" height="150" rx="14" fill="none" stroke="currentColor" stroke-width="2"/>
+        <text x="110" y="222" text-anchor="middle" font-size="16" font-weight="700">His laptop</text>
+        <text x="110" y="246" text-anchor="middle">browser:</text>
+        <text x="110" y="264" text-anchor="middle">Maker Workshop page</text>
+        <text x="110" y="290" text-anchor="middle">Bambu Studio</text>
+        <!-- workshop -->
+        <rect x="290" y="100" width="210" height="100" rx="12" fill="none" stroke="currentColor" stroke-width="2"/>
+        <text x="395" y="134" text-anchor="middle" font-size="15" font-weight="700">Maker Workshop</text>
+        <text x="395" y="156" text-anchor="middle">web page + login</text>
+        <text x="395" y="176" text-anchor="middle">port 8090</text>
+        <!-- print-prep -->
+        <rect x="560" y="140" width="180" height="80" rx="12" fill="none" stroke="currentColor" stroke-width="2"/>
+        <text x="650" y="172" text-anchor="middle" font-size="15" font-weight="700">Print-prep</text>
+        <text x="650" y="194" text-anchor="middle">solid · flat base · size</text>
+        <!-- comfyui -->
+        <rect x="290" y="270" width="450" height="165" rx="12" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="7 6"/>
+        <rect x="310" y="300" width="130" height="80" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <text x="375" y="332" text-anchor="middle" font-weight="700">Z-Image Turbo</text>
+        <text x="375" y="352" text-anchor="middle">draws 4 pictures</text>
+        <rect x="455" y="300" width="130" height="80" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <text x="520" y="332" text-anchor="middle" font-weight="700">BiRefNet</text>
+        <text x="520" y="352" text-anchor="middle">cuts out the toy</text>
+        <rect x="600" y="300" width="130" height="80" rx="10" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <text x="665" y="332" text-anchor="middle" font-weight="700">Hunyuan3D 2.1</text>
+        <text x="665" y="352" text-anchor="middle">picture → 3D</text>
+        <line x1="585" y1="340" x2="598" y2="340" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+        <text x="305" y="420">ComfyUI · localhost only: his laptop can't reach it</text>
+        <!-- gemma -->
+        <rect x="840" y="50" width="240" height="120" rx="14" fill="none" stroke="#e2560b" stroke-width="2.4"/>
+        <text x="960" y="86" text-anchor="middle" font-size="16" font-weight="700">Home server</text>
+        <text x="960" y="110" text-anchor="middle">Gemma 4 (Ollama)</text>
+        <text x="960" y="132" text-anchor="middle">safety checker</text>
+        <!-- nas -->
+        <rect x="840" y="270" width="240" height="120" rx="14" fill="none" stroke="currentColor" stroke-width="2"/>
+        <text x="960" y="306" text-anchor="middle" font-size="16" font-weight="700">TrueNAS</text>
+        <text x="960" y="330" text-anchor="middle">KidCAD share = Print Box</text>
+        <text x="960" y="352" text-anchor="middle">Workshop/date name/</text>
+        <!-- printer -->
+        <rect x="840" y="460" width="240" height="100" rx="14" fill="none" stroke="currentColor" stroke-width="2"/>
+        <text x="960" y="500" text-anchor="middle" font-size="16" font-weight="700">Bambu Lab P2S</text>
+        <text x="960" y="524" text-anchor="middle">prints the toy</text>
+        <!-- 1 idea -->
+        <line x1="200" y1="210" x2="288" y2="140" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="214" y="160">1 idea</text>
+        <!-- 5 pick -->
+        <line x1="290" y1="190" x2="202" y2="290" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="252" y="352" text-anchor="end">5 pictures,</text>
+        <text x="252" y="368" text-anchor="end">he picks one</text>
+        <!-- 2/4 checks -->
+        <line x1="500" y1="112" x2="838" y2="100" stroke="#e2560b" stroke-width="2.4" marker-start="url(#ao)" marker-end="url(#ao)"/>
+        <text x="560" y="96" fill="#e2560b" font-weight="700">2 check words · 4 check pictures</text>
+        <!-- 3 draw -->
+        <line x1="340" y1="200" x2="340" y2="298" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="350" y="252">3 draw 4</text>
+        <!-- 6 build -->
+        <polyline points="460,200 460,250 520,250 520,298" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="470" y="242">6 build 3D</text>
+        <!-- 7 mesh -->
+        <line x1="700" y1="300" x2="700" y2="222" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="708" y="248">7 mesh</text>
+        <!-- 8 save -->
+        <line x1="740" y1="200" x2="838" y2="300" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="782" y="232">8 save</text>
+        <!-- 9 open from share -->
+        <polyline points="840,375 805,375 805,490 110,490 110,332" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="300" y="482">9 he opens it from the Print Box (file share)</text>
+        <!-- 10 print -->
+        <polyline points="60,330 60,540 838,540" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="300" y="532">10 a grown-up presses Print in Bambu Studio</text>
+      </g>
+    </svg></div>
+    <figcaption>Every hop stays on the home network. The workshop never talks to the printer: steps 9–10 happen on his laptop, with you.</figcaption>
+  </figure>
+</div></header>
+
+<nav class="links" aria-label="Sections"><a href="#steps">The steps</a><a href="#prompt">What the drawing model gets</a><a href="#safety">Safety checks</a><a href="#time">Timing</a><a href="#files">Print Box files</a><a href="#grownups">For you</a></nav>
+
+<main class="band" id="steps"><div class="wrap">
+  <h2>The steps, with the real screens</h2>
+  <p>From a test run on 2026-12-05. The left side is what he sees; the box on the right is what happens behind it.</p>
+
+  <section class="step"><img src="img/2-idea.jpg" alt="Workshop start screen: a text box asking what do you want to make, filled with a sleepy fox curled up in a ball, idea chips, and a Draw it button" loading="lazy">
+    <div><h3><span class="num">1</span>He types an idea</h3><p>One sentence, or he taps an example. The hint on the page is the idea recipe from his guide.</p>
+      <div class="behind"><b>Behind the scenes</b>The page sends the text to the workshop program on ai-box (port 8090, behind a login). Only one job runs at a time.</div></div></section>
+
+  <section class="step"><img src="img/1-refused.jpg" alt="The same screen with a zombie with blood typed in and a friendly message: let's pick a different idea, how about an animal, a robot or a dragon" loading="lazy">
+    <div><h3><span class="num">2</span>The idea gets checked</h3><p>If an idea isn't OK, he gets a friendly nudge instead of pictures, and nothing is drawn.</p>
+      <div class="behind"><b>Behind the scenes</b>First a fixed word list on ai-box (this zombie stopped there, instantly). Then Gemma on the home server reads the idea and answers yes or no, with a kind suggestion. About 3 s.</div></div></section>
+
+  <section class="step"><img src="img/3-wait.jpg" alt="A waiting screen with a spinning orange shape and the text Drawing 4 pictures" loading="lazy">
+    <div><h3><span class="num">3</span>4 pictures get drawn</h3><p>He sees what's happening: checking the idea, drawing, checking the pictures.</p>
+      <div class="behind"><b>Behind the scenes</b>The workshop adds hidden wording (below), then asks ComfyUI to draw 4 pictures at once with Z-Image Turbo on the 5090. About 6 s.</div></div></section>
+
+  <section class="step"><img src="img/4-pick.jpg" alt="Pick your favourite screen with four grey clay fox pictures, the second selected, size buttons small medium large, and Make it 3D" loading="lazy">
+    <div><h3><span class="num">4</span>He picks his favourite</h3><p>All four passed the picture check. He picks the chunkiest one and a size (longest side 4, 6 or 9 cm).</p>
+      <div class="behind"><b>Behind the scenes</b>Before he saw them, Gemma looked at each picture. Any that weren't a single, friendly toy would have been dropped and never shown. About 5 s for four.</div></div></section>
+
+  <section class="step"><img src="img/5-result.jpg" alt="Your 3D model screen: an orange 3D fox he can spin, a green box saying ready to print, size buttons and Save for printing" loading="lazy">
+    <div><h3><span class="num">5</span>It becomes a 3D model</h3><p>He can spin it around. The coloured box is the green/yellow/red check from his guide.</p>
+      <div class="behind"><b>Behind the scenes</b>BiRefNet cuts the toy out of the picture and Hunyuan3D 2.1 builds the mesh (22 s). Print-prep from the bake-off makes it one solid piece with a flat base, measures it and sets the verdict (about 20 s).</div></div></section>
+
+  <section class="step"><img src="img/6-saved.jpg" alt="The same screen after saving, with a message: saved, open Print Box, Workshop, 2026-12-05 sleepy-fox medium and ask a grown-up to print sleepy-fox.3mf" loading="lazy">
+    <div><h3><span class="num">6</span>Saved to his Print Box</h3><p>Red models can't be saved, so only printable ones reach the folder.</p>
+      <div class="behind"><b>Behind the scenes</b>The files are copied into the KidCAD share on the TrueNAS, which ai-box has mounted. On his Mac, the same share is the Print Box. You open the .3mf in Bambu Studio together and press Print.</div></div></section>
+</div></main>
+
+<section class="band" id="prompt" style="background:var(--soft)"><div class="wrap">
+  <h2>What the drawing model actually gets</h2>
+  <p>He only writes the yellow part. The workshop always adds the rest, which is why every picture comes out as a chunky grey clay toy on white: the shape that 3D-prints best.</p>
+  <div class="prompt"><span class="his">a fat penguin standing, wearing a scarf</span><span class="add">, a single 3D printable figurine, full body, centered, three-quarter view, plain white background, solid chunky shape, smooth matte grey clay material, no thin parts, soft studio lighting</span></div>
+  <div class="pics">
+    <img src="img/penguin0.jpg" alt="Penguin picture 1" loading="lazy"><img src="img/penguin1.jpg" alt="Penguin picture 2" loading="lazy"><img src="img/penguin2.jpg" alt="Penguin picture 3" loading="lazy"><img src="img/penguin3.jpg" alt="Penguin picture 4" loading="lazy">
+    <img class="big" src="img/penguin-3d.jpg" alt="Picture 1 turned into a 3D penguin model with a scarf, front and side views" loading="lazy">
+  </div>
+  <p style="margin-top:12px;color:var(--mute);font-size:15px">The 4 pictures from that sentence, and picture 1 as a print-ready 3D model (green, 4 cm).</p>
+</div></section>
+
+<section class="band" id="safety"><div class="wrap gate">
+  <h2>Five checks between his words and the printer</h2>
+  <figure>
+    <div class="dscroll"><svg viewBox="0 0 1100 250" role="img" aria-label="Five safety gates in a row: word list, Gemma reads the idea, fixed toy style, Gemma looks at each picture, a grown-up presses Print. Examples: a zombie with blood is stopped at the word list; Pikachu and my teacher as a frog are stopped by Gemma's idea check.">
+      <defs><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-family="Nunito, sans-serif" font-size="13" fill="currentColor">
+        <line x1="10" y1="70" x2="1085" y2="70" stroke="currentColor" stroke-width="2" marker-end="url(#ag)"/>
+        <text x="10" y="54" font-weight="700">his idea</text>
+        <text x="1085" y="54" text-anchor="end" font-weight="700">toy</text>
+        <g>
+          <rect x="90" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="#e2560b" stroke-width="2.4"/>
+          <text x="165" y="66" text-anchor="middle" font-weight="700">Word list</text><text x="165" y="86" text-anchor="middle">on ai-box</text>
+          <rect x="290" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="#e2560b" stroke-width="2.4"/>
+          <text x="365" y="66" text-anchor="middle" font-weight="700">Gemma reads</text><text x="365" y="86" text-anchor="middle">the idea</text>
+          <rect x="490" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="currentColor" stroke-width="2"/>
+          <text x="565" y="66" text-anchor="middle" font-weight="700">Fixed toy style</text><text x="565" y="86" text-anchor="middle">hidden wording</text>
+          <rect x="690" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="#e2560b" stroke-width="2.4"/>
+          <text x="765" y="66" text-anchor="middle" font-weight="700">Gemma looks at</text><text x="765" y="86" text-anchor="middle">each picture</text>
+          <rect x="890" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="currentColor" stroke-width="2"/>
+          <text x="965" y="66" text-anchor="middle" font-weight="700">You press</text><text x="965" y="86" text-anchor="middle">Print</text>
+        </g>
+        <line x1="165" y1="100" x2="165" y2="150" stroke="currentColor" stroke-width="1.6" marker-end="url(#ag)"/>
+        <text x="165" y="172" text-anchor="middle">“a zombie with blood”</text>
+        <text x="165" y="190" text-anchor="middle" fill="var(--mute)">stopped instantly</text>
+        <line x1="365" y1="100" x2="365" y2="150" stroke="currentColor" stroke-width="1.6" marker-end="url(#ag)"/>
+        <text x="365" y="172" text-anchor="middle">“pikachu on a skateboard”</text>
+        <text x="365" y="190" text-anchor="middle">“my teacher as a frog”</text>
+        <text x="365" y="208" text-anchor="middle" fill="var(--mute)">stopped, with a kind idea</text>
+        <text x="565" y="172" text-anchor="middle" fill="var(--mute)">always a clay toy</text>
+        <text x="565" y="190" text-anchor="middle" fill="var(--mute)">on a white background</text>
+        <line x1="765" y1="100" x2="765" y2="150" stroke="currentColor" stroke-width="1.6" marker-end="url(#ag)"/>
+        <text x="765" y="172" text-anchor="middle" fill="var(--mute)">odd pictures dropped</text>
+        <text x="765" y="190" text-anchor="middle" fill="var(--mute)">before he sees them</text>
+        <text x="965" y="172" text-anchor="middle" fill="var(--mute)">nothing prints</text>
+        <text x="965" y="190" text-anchor="middle" fill="var(--mute)">without you</text>
+      </g>
+    </svg></div>
+    <figcaption>Orange boxes are automatic checks. If Gemma can't be reached, the workshop refuses to draw anything (it fails closed). These examples are real answers from the test.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band" id="time" style="background:var(--soft)"><div class="wrap">
+  <h2>Where the minute goes</h2>
+  <p>The sleepy-fox run, measured from the workshop and ComfyUI logs. The first run after a restart takes about 20 s longer while the models load onto the GPU.</p>
+  <div class="bars" id="bars"></div>
+</div></section>
+
+<section class="band" id="files"><div class="wrap">
+  <h2>What lands in the Print Box</h2>
+  <p>One folder per saved model, named with the date, the name Gemma gave the idea, and the size: for example <code>Workshop/2026-12-05 sleepy-fox medium/</code>.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>File</th><th>What it is</th><th>Open it with</th></tr></thead>
+    <tbody>
+      <tr><td><code>sleepy-fox.3mf</code></td><td>The model to print, already sized in mm</td><td>Bambu Studio</td></tr>
+      <tr><td><code>sleepy-fox.stl</code></td><td>The same model in the older format</td><td>Any slicer</td></tr>
+      <tr><td><code>sleepy-fox picture.png</code></td><td>The picture he picked</td><td>Preview</td></tr>
+      <tr><td><code>sleepy-fox 3D preview.png</code></td><td>Front and side views of the model</td><td>Preview</td></tr>
+    </tbody>
+  </table></div>
+  </div></section>
+
+<section class="band" id="grownups" style="background:var(--soft)"><div class="wrap">
+  <h2>For you</h2>
+  <div class="grid2">
+    <div class="card"><h3>Set up his Mac</h3><ul>
+      <li>Bookmark <code>http://ai-box:8090</code> and save the login in the browser. User <code>maker</code>; the password is <code>MAKER_PASS</code> in <code>/etc/maker-workshop.env</code>.</li>
+      <li>Finder → Go → Connect to Server → <code>smb://nas/KidCAD</code>. Add it to the sidebar and rename it in your head to Print Box.</li>
+      <li>Install Bambu Studio and add the P2S.</li></ul></div>
+    <div class="card"><h3>Keep an eye on it</h3><ul>
+      <li>Every idea, every check result and every save is logged: ai-box <code>~/maker/data/log.jsonl</code>. Pictures Gemma blocked are kept there for you, never shown to him.</li>
+      <li>Work-in-progress is deleted after 14 days; saved models stay on the NAS.</li>
+      <li>Homepage has a Maker Workshop tile with a health check.</li></ul></div>
+    <div class="card"><h3>If something breaks</h3><ul>
+      <li>"The workshop got stuck": <code>sudo systemctl restart maker-workshop comfyui</code> on ai-box.</li>
+      <li>Ideas all refused: Gemma (the <code>ollama-gemma4</code> container on the home server) is probably down.</li>
+      <li>ComfyUI's own editor is localhost-only now: <code>ssh -L 8188:localhost:8188 ai-box</code>, then open <code>http://localhost:8188</code>.</li></ul></div>
+  </div>
+</div></section>
+
+<script>
+{
+const B=[["Check the words",3,"or"],["Draw 4 pictures",6,""],["Check the pictures",5,"or"],["He picks one",0,"kid"],["Build the 3D model",22,""],["Print-prep",20,""],["Save",0.5,""]];
+const max=22,el=document.getElementById("bars");
+el.innerHTML=B.map(([n,s,c])=>`<div class="bar"><span>${n}</span><span class="t"><i class="${c}" style="width:${c==="kid"?100:Math.max(s/max*100,2)}%"></i></span><span class="s">${c==="kid"?"his time":s<1?"<1 s":s+" s"}</span></div>`).join("");
+}
+</script>
+</body>
+</html>
