@@ -1,5 +1,5 @@
 [Unit]
-Description=Maker Workshop (kid-safe image -> 3D print page)
+Description=Maker Workshop (family 3D-print page: models from a picture + CadQuery parts)
 After=network-online.target comfyui.service
 Wants=network-online.target
 

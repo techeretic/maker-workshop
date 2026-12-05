@@ -47,13 +47,31 @@ button:focus-visible,.pic:focus-visible{outline:4px solid var(--yel);outline-off
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 .stage{font:600 24px "Baloo 2",sans-serif}
 .result{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
-#view{width:100%;aspect-ratio:1;border-radius:18px;background:linear-gradient(#f7fbf9,#e3efe9);touch-action:none}
+#view,#view2{width:100%;aspect-ratio:1;border-radius:18px;background:linear-gradient(#f7fbf9,#e3efe9);touch-action:none}
 .light{border-radius:18px;padding:14px 16px;margin-bottom:14px}
 .light b{display:block;font:800 24px "Baloo 2",sans-serif}
 .green{background:#bff0dc}.yellow{background:var(--yel)}.red{background:#ffc9c9}
 .msg{background:#fff1e8;border-radius:16px;padding:14px 16px;font-size:20px}
 .saved{background:#bff0dc;border-radius:16px;padding:16px;font-size:20px}
 .saved code{font:700 19px Nunito,sans-serif;background:#fff;padding:2px 8px;border-radius:8px;overflow-wrap:anywhere}
+.tabs{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+.tabs button{font:800 22px "Baloo 2",sans-serif;border:0;border-radius:14px;padding:8px 22px;min-height:54px;cursor:pointer;background:rgba(255,255,255,.18);color:#fff}
+.tabs button[aria-selected=true]{background:#fff;color:var(--ink)}
+.who{margin-left:auto;font:600 15px Nunito,sans-serif;background:rgba(0,0,0,.18);border-radius:999px;padding:6px 14px}
+.params{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px 12px;align-items:center;margin:8px 0 14px}
+.params label{font-size:17px}
+.params input{font:700 18px Nunito,sans-serif;width:100%;padding:6px 8px;border:3px solid #cfe3da;border-radius:10px;color:var(--ink)}
+.params input:focus{outline:none;border-color:var(--or)}
+.params .u{font-size:13px;color:var(--mute)}
+.file{display:inline-flex;align-items:center;gap:8px}
+.file input{font:16px Nunito,sans-serif;max-width:100%}
+.thumb{max-height:90px;border-radius:10px;border:2px solid #cfe3da}
+details{margin-top:14px}
+summary{cursor:pointer;font:700 17px Nunito,sans-serif}
+pre{background:#f3f6f4;border-radius:12px;padding:12px;overflow:auto;max-height:420px;font:13px/1.45 ui-monospace,monospace;white-space:pre}
+.views{width:100%;border-radius:12px;border:2px solid #e3efe9}
+.links a{color:var(--mat);font-weight:700;margin-right:14px}
+textarea.small{min-height:80px;font-size:18px}
 [hidden]{display:none!important}
 @media(max-width:760px){.pics{grid-template-columns:repeat(2,minmax(0,1fr))}.result{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -62,11 +80,16 @@ button:focus-visible,.pic:focus-visible{outline:4px solid var(--yel);outline-off
 <header>
   <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5l17 9v20l-17 9-17-9V14zM7 14l17 9 17-9M24 23v20" fill="none" stroke="#ffd23f" stroke-width="4" stroke-linejoin="round"/></svg>
   <h1>Maker Workshop</h1>
+  <span class="who" id="who" hidden></span>
 </header>
 <main>
+  <div class="tabs" role="tablist" aria-label="Mode">
+    <button type="button" role="tab" id="tab-models" aria-selected="true">Models from a picture</button>
+    <button type="button" role="tab" id="tab-parts" aria-selected="false">Parts with exact sizes</button>
+  </div>
   <section class="card" id="s-idea">
     <h2>What do you want to make?</h2>
-    <p class="hint">Say what it is, what it's doing, and one fun detail.</p>
+    <p class="hint">Say what it is, what it's doing, and one fun detail. Great for figures, creatures, vehicles and scenes. For things that need exact sizes, use Parts.</p>
     <label for="idea" class="hint" hidden>Your idea</label>
     <textarea id="idea" maxlength="1000" placeholder="a fat penguin standing, wearing a scarf"></textarea>
     <div class="count" id="count" hidden></div>
@@ -75,6 +98,8 @@ button:focus-visible,.pic:focus-visible{outline:4px solid var(--yel);outline-off
       <button type="button" class="chip">a robot dog sitting, with big square ears</button>
       <button type="button" class="chip">a chunky monster truck with giant wheels</button>
       <button type="button" class="chip">a round owl on a tree stump</button>
+      <button type="button" class="chip">a knight on a horse holding a shield</button>
+      <button type="button" class="chip">a steam train on a short piece of track</button>
     </div>
     <div class="row"><button type="button" class="go" id="draw">Draw it!</button></div>
     <div class="msg" id="refused" hidden></div>
@@ -124,6 +149,48 @@ button:focus-visible,.pic:focus-visible{outline:4px solid var(--yel);outline-off
       </div>
     </div>
   </section>
+  <section class="card" id="s-part" hidden>
+    <h2>Design a part</h2>
+    <p class="hint">Say what it's for and give the sizes in millimetres (holes, screws, thickness). You can add a photo of a sketch with the sizes written on it.</p>
+    <label for="spec" class="hint" hidden>Your part</label>
+    <textarea id="spec" maxlength="4000" placeholder="a wall hook for a 25 mm broom handle with two M4 countersunk screw holes"></textarea>
+    <div class="chips" aria-label="Parts to try">
+      <button type="button" class="chip pchip">phone stand, 70 degree angle, 10 mm cable slot, for a phone up to 12 mm thick</button>
+      <button type="button" class="chip pchip">project box 100 x 60 x 35 mm with a lid and M3 standoffs in each corner</button>
+      <button type="button" class="chip pchip">spur gear, module 1.5, 24 teeth, 8 mm thick, 5 mm D-shaft bore</button>
+      <button type="button" class="chip pchip">Raspberry Pi 4 mounting plate, 58 x 49 mm M2.5 holes, 6 mm standoffs</button>
+    </div>
+    <div class="row">
+      <span class="file"><label for="photo" class="hint" style="margin:0">Sketch photo (optional):</label><input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></span>
+      <img id="thumb" class="thumb" alt="Your sketch" hidden>
+    </div>
+    <div class="row"><button type="button" class="go" id="design">Design it!</button></div>
+    <div class="msg" id="prefused" hidden></div>
+  </section>
+
+  <section class="card" id="s-partres" hidden>
+    <h2 id="pname">Your part</h2>
+    <div class="result">
+      <div>
+        <canvas id="view2" aria-label="Your part. Drag to spin it."></canvas>
+        <p class="hint" id="pdims"></p>
+      </div>
+      <div>
+        <p class="hint" style="margin:0">Change the numbers, then press Update:</p>
+        <div class="params" id="params"></div>
+        <div class="row" style="margin-top:0"><button type="button" class="soft" id="update">Update</button></div>
+        <label for="revise" class="hint" style="display:block;margin-top:16px">Or describe a change:</label>
+        <textarea id="revise" class="small" maxlength="2000" placeholder="make the slot wider and add a fillet on the front edge"></textarea>
+        <div class="row" style="margin-top:8px"><button type="button" class="soft" id="change">Change it</button></div>
+        <div class="msg" id="pmsg" hidden style="margin-top:12px"></div>
+        <div class="row"><button type="button" class="go" id="psave">Save for printing</button></div>
+        <div class="saved" id="psaved" hidden></div>
+        <div class="row"><button type="button" class="soft" id="newpart">New part</button></div>
+      </div>
+    </div>
+    <details><summary>Drawing views (front, side, top)</summary><img id="pviews" class="views" alt="Front, side and top views of the part"></details>
+    <details><summary>CadQuery script</summary><p class="links" id="plinks"></p><pre id="pscript"></pre></details>
+  </section>
 </main>
 
 <script type="module">
@@ -132,7 +199,7 @@ import {OrbitControls} from "three/addons/OrbitControls.js";
 import {STLLoader} from "three/addons/STLLoader.js";
 
 const $=id=>document.getElementById(id);
-const show=id=>{for(const s of ["s-idea","s-wait","s-pick","s-result"])$(s).hidden=s!==id};
+const show=id=>{for(const s of ["s-idea","s-wait","s-pick","s-result","s-part","s-partres"])$(s).hidden=s!==id};
 let session=null,picture=null,size="medium",lastModelSize=null;
 const LIGHTS={green:["Ready to print!","It stands up and has no super-thin bits. Save it!"],
   yellow:["Ask a grown-up","It might tip over or has a thin part. It could still print fine."],
@@ -153,6 +220,14 @@ async function waitJob(id,hint){
   }
 }
 function refuse(msg){show("s-idea");$("refused").textContent=msg;$("refused").hidden=false}
+let mode="models",modelsView="s-idea",partsView="s-part";
+function setMode(m){
+  if(!$("s-wait").hidden)return;
+  if(mode==="models")modelsView=["s-idea","s-pick","s-result"].find(id=>!$(id).hidden)||modelsView;
+  else partsView=["s-part","s-partres"].find(id=>!$(id).hidden)||partsView;
+  mode=m;$("tab-models").setAttribute("aria-selected",String(m==="models"));$("tab-parts").setAttribute("aria-selected",String(m==="parts"));
+  show(m==="models"?modelsView:partsView);
+}
 
 async function draw(){
   const idea=$("idea").value.trim();
@@ -205,30 +280,103 @@ async function save(){
   }catch(e){$("saved").textContent=e.message;$("saved").hidden=false}
 }
 
-// 3D viewer
-const canvas=$("view"),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,1,5000);
-scene.add(new THREE.HemisphereLight(0xffffff,0x88aa99,2.2));const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(1,2,1.5);scene.add(sun);
-const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=2.4;
-canvas.addEventListener("pointerdown",()=>controls.autoRotate=false);
-let mesh=null;
-function loadModel(url){
-  new STLLoader().load(url,g=>{
-    if(mesh){scene.remove(mesh);mesh.geometry.dispose()}
-    g.rotateX(-Math.PI/2);g.computeVertexNormals();g.computeBoundingBox();
-    const bb=g.boundingBox,c=new THREE.Vector3();bb.getCenter(c);g.translate(-c.x,-bb.min.y,-c.z);
-    mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xe2560b,roughness:.55,metalness:0}));scene.add(mesh);
-    const s=new THREE.Vector3();bb.getSize(s);const r=Math.max(s.x,s.y,s.z);
-    controls.target.set(0,s.y/2,0);camera.position.set(r*1.6,r*1.1,r*1.9);controls.autoRotate=true;controls.update();
-  });
+// 3D viewers
+function makeViewer(canvas){
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,1,5000);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x88aa99,2.2));const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(1,2,1.5);scene.add(sun);
+  const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=2.4;
+  canvas.addEventListener("pointerdown",()=>controls.autoRotate=false);
+  let mesh=null;
+  function frame(){const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(w&&(canvas.width!==w*devicePixelRatio||canvas.height!==h*devicePixelRatio)){renderer.setPixelRatio(devicePixelRatio);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+    controls.update();renderer.render(scene,camera);requestAnimationFrame(frame)}
+  frame();
+  return function load(url,keepCamera){
+    new STLLoader().load(url,g=>{
+      if(mesh){scene.remove(mesh);mesh.geometry.dispose()}
+      g.rotateX(-Math.PI/2);g.computeVertexNormals();g.computeBoundingBox();
+      const bb=g.boundingBox,c=new THREE.Vector3();bb.getCenter(c);g.translate(-c.x,-bb.min.y,-c.z);
+      mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xe2560b,roughness:.55,metalness:0,flatShading:false}));scene.add(mesh);
+      if(keepCamera)return;
+      const s=new THREE.Vector3();bb.getSize(s);const r=Math.max(s.x,s.y,s.z);
+      controls.target.set(0,s.y/2,0);camera.position.set(r*1.6,r*1.1,r*1.9);controls.autoRotate=true;controls.update();
+    });
+  };
 }
-function frame(){const w=canvas.clientWidth,h=canvas.clientHeight;if(canvas.width!==w*devicePixelRatio||canvas.height!==h*devicePixelRatio){renderer.setPixelRatio(devicePixelRatio);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
-  controls.update();renderer.render(scene,camera);requestAnimationFrame(frame)}
-frame();
+const loadModel=makeViewer($("view")),loadPart=makeViewer($("view2"));
+
+// Parts mode
+let psession=null,photo=null;
+function prefuse(msg){show("s-part");$("prefused").textContent=msg;$("prefused").hidden=false}
+async function design(revise){
+  const spec=revise?$("revise").value.trim():$("spec").value.trim();
+  if(spec.length<3){if(revise){pmsg("Describe the change first.")}else prefuse("Describe the part first.");return}
+  $("prefused").hidden=true;$("pmsg").hidden=true;
+  try{
+    const r=await api("/api/part",{spec,session:revise?psession:null,image:revise?null:photo,revise:!!revise});psession=r.session;
+    const j=await waitJob(r.job,"Designing a part takes about half a minute, sometimes a bit more.");
+    if(j.state!=="done"){if(revise){partResult(j,true);pmsg(j.message)}else prefuse(j.message);return}
+    if(revise)$("revise").value="";
+    partResult(j);
+  }catch(e){if(revise){show("s-partres");pmsg(e.message)}else prefuse(e.message)}
+}
+function pmsg(m){$("pmsg").textContent=m;$("pmsg").hidden=false}
+function partResult(j,failed){
+  show("s-partres");
+  if(failed&&!j.view)return;
+  const res=j.result||{};const mm=res.size_mm||[];
+  $("pname").textContent=(j.name||"your part").replace(/-/g," ");
+  $("pdims").textContent=mm.length?`${mm.join(" × ")} mm (width × depth × height)`+(res.solids>1?`, ${res.solids} separate pieces`:""):"";
+  const box=$("params");box.innerHTML="";
+  for(const [k,v] of Object.entries(res.params||{})){
+    const id="p_"+k,l=document.createElement("label");l.htmlFor=id;l.textContent=v.label||k;
+    const u=document.createElement("span");u.className="u";u.textContent=` ${v.unit||""}${v.min!==undefined?` (${v.min}–${v.max})`:""}`;l.append(u);
+    const inp=document.createElement("input");inp.type="number";inp.id=id;inp.dataset.k=k;inp.value=v.value;inp.step="any";
+    if(v.min!==undefined)inp.min=v.min;if(v.max!==undefined)inp.max=v.max;
+    inp.addEventListener("keydown",e=>{if(e.key==="Enter")update()});
+    box.append(l,inp);
+  }
+  $("pscript").textContent=j.script||"";
+  const base=`/files/${psession}/part/`;$("plinks").innerHTML="";
+  for(const [f,t] of [["model.step","Download STEP"],["model.stl","Download STL"],["part.py","Download script"]]){const a=document.createElement("a");a.href=base+f;a.download=(j.name||"part")+"."+f.split(".").pop();a.textContent=t;$("plinks").append(a)}
+  if(j.preview)$("pviews").src=j.preview;
+  $("psaved").hidden=true;$("psave").hidden=false;
+  if(j.view)loadPart(j.view,failed);
+}
+async function update(){
+  const params={};let bad=null;
+  for(const inp of $("params").querySelectorAll("input")){const v=parseFloat(inp.value);if(!isFinite(v)){bad=inp;break}params[inp.dataset.k]=v}
+  if(bad){pmsg("Every box needs a number.");bad.focus();return}
+  $("pmsg").hidden=true;
+  try{const r=await api("/api/part/params",{session:psession,params});const j=await waitJob(r.job,"Rebuilding takes a few seconds.");
+    partResult(j,j.state!=="done");if(j.state!=="done")pmsg(j.message)}catch(e){show("s-partres");pmsg(e.message)}
+}
+async function psave(){
+  try{const r=await api("/api/part/save",{session:psession});$("psave").hidden=true;
+    $("psaved").innerHTML="";const p=document.createElement("div");
+    p.append("Saved! Open ");const c1=document.createElement("code");c1.textContent="Print Box → "+r.folder.split("/").join(" → ");p.append(c1,", then ");
+    const c2=document.createElement("code");c2.textContent=r.file;p.append(c2," in Bambu Studio. The STEP file is there too, for Fusion or FreeCAD.");$("psaved").append(p);$("psaved").hidden=false;
+  }catch(e){$("psaved").textContent=e.message;$("psaved").hidden=false}
+}
+$("photo").addEventListener("change",()=>{
+  const f=$("photo").files[0];photo=null;$("thumb").hidden=true;if(!f)return;
+  if(f.size>8e6){prefuse("That photo is too big (8 MB max).");$("photo").value="";return}
+  const rd=new FileReader();rd.onload=()=>{photo=rd.result;$("thumb").src=photo;$("thumb").hidden=false};rd.readAsDataURL(f);
+});
+$("design").addEventListener("click",()=>design(false));
+$("change").addEventListener("click",()=>design(true));
+$("update").addEventListener("click",update);
+$("psave").addEventListener("click",psave);
+$("newpart").addEventListener("click",()=>{psession=null;show("s-part");$("spec").focus()});
+document.querySelectorAll(".pchip").forEach(c=>c.addEventListener("click",()=>{$("spec").value=c.textContent;$("spec").focus()}));
+$("tab-models").addEventListener("click",()=>setMode("models"));
+$("tab-parts").addEventListener("click",()=>setMode("parts"));
+api("/api/me").then(w=>{if(w.role==="adult"){$("who").textContent="Grown-up login: no content checks";$("who").hidden=false}}).catch(()=>{});
 
 $("draw").addEventListener("click",draw);
 $("idea").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();draw()}});
-document.querySelectorAll(".chip").forEach(c=>c.addEventListener("click",()=>{$("idea").value=c.textContent;$("idea").focus()}));
+document.querySelectorAll(".chip:not(.pchip)").forEach(c=>c.addEventListener("click",()=>{$("idea").value=c.textContent;$("idea").focus()}));
 $("make").addEventListener("click",make);
 $("again").addEventListener("click",draw);
 $("newidea").addEventListener("click",()=>{session=null;show("s-idea");$("idea").focus()});

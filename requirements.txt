@@ -9,3 +9,4 @@ trimesh>=5.2
 manifold3d>=3.5
 fast-simplification>=0.2
 matplotlib>=3.11
+# Parts mode runs in a separate venv inside the sandbox (CAD_VENV): pip install cadquery pillow

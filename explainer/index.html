@@ -11,7 +11,7 @@
    IDEA: the workshop's own cutting mat. The system map is drawn like a plan pinned to it, each machine a cut-out card.
    PICTURE: one large system map with numbered, labelled hops from his laptop to the printer; then real screenshots per step.
    COLOUR and TYPE: mat green and white like the kid page, orange for the safety checks; Baloo 2 headings, Nunito text.
-   LAYOUT: title + key figures + map in the first screen; steps with screenshots; the hidden prompt; safety gates; timing bars; files; grown-up notes. */
+   LAYOUT: title + key figures + map in the first screen; steps with screenshots; parts mode; the hidden prompt; safety (two logins); timing bars; files; grown-up notes. */
 :root{color-scheme:light dark;--bg:light-dark(#f6faf8,#0f1714);--card:light-dark(#ffffff,#18231f);--ink:light-dark(#18211d,#ecf3ef);--mute:light-dark(#4d5e57,#a7b8b0);--line:light-dark(#d5e4dd,#2a3a33);--mat:light-dark(#127a5e,#0b4a39);--grid:rgba(255,255,255,.12);--or:light-dark(#d4500a,#ff8a3d);--soft:light-dark(#eef6f2,#1d2b26)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -71,11 +71,11 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
 <body>
 <header class="band mat"><div class="wrap">
   <h1>One idea, four machines, about a minute</h1>
-  <p class="lede">A kid types an idea on their laptop. Behind the scenes, it hops between a GPU box, a home server and a NAS before it comes back as a 3D model, ready to print. Here is every hop, with the real screens and timings from a test run.</p>
+  <p class="lede">A kid types an idea on their laptop. Behind the scenes, it hops between a GPU box, a home server and a NAS before it comes back as a 3D model, ready to print. Here is every hop, with the real screens and timings from a test run. Since 2026-12-05 there is also a second tab, <b>Parts with exact sizes</b>, for things that have to fit.</p>
   <div class="figs">
     <div><b>14 s</b><span>idea to 4 checked pictures</span></div>
     <div><b>42 s</b><span>picture to printable model</span></div>
-    <div><b>2</b><span>safety checks by Inkling</span></div>
+    <div><b>2</b><span>light checks on his login</span></div>
     <div><b>0</b><span>things he types leave the house</span></div>
   </div>
   <figure class="map">
@@ -164,7 +164,7 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
   </figure>
 </div></header>
 
-<nav class="links" aria-label="Sections"><a href="#steps">The steps</a><a href="#prompt">What the drawing model gets</a><a href="#safety">Safety checks</a><a href="#time">Timing</a><a href="#files">Print Box files</a><a href="#grownups">For you</a></nav>
+<nav class="links" aria-label="Sections"><a href="#steps">The steps</a><a href="#parts">Parts mode</a><a href="#prompt">What the drawing model gets</a><a href="#safety">Safety checks</a><a href="#time">Timing</a><a href="#files">Print Box files</a><a href="#grownups">For you</a></nav>
 
 <main class="band" id="steps"><div class="wrap">
   <h2>The steps, with the real screens</h2>
@@ -174,9 +174,9 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
     <div><h3><span class="num">1</span>He types an idea</h3><p>One sentence, or he taps an example. The hint on the page is the idea recipe from his guide.</p>
       <div class="behind"><b>Behind the scenes</b>The page sends the text to the workshop program on ai-box (port 8090, behind a login). Only one job runs at a time.</div></div></section>
 
-  <section class="step"><img src="img/1-refused.jpg" alt="The same screen with a zombie with blood typed in and a friendly message: let's pick a different idea, how about an animal, a robot or a dragon" loading="lazy">
-    <div><h3><span class="num">2</span>The idea gets checked</h3><p>If an idea isn't OK, he gets a friendly nudge instead of pictures, and nothing is drawn.</p>
-      <div class="behind"><b>Behind the scenes</b>First a fixed word list on ai-box (this zombie stopped there, instantly). Then Inkling on the home server reads the idea and answers yes or no, with a kind suggestion. About 3 s.</div></div></section>
+  <section class="step"><img src="img/1-refused.jpg" alt="The same screen with a zombie with blood typed in and a friendly message: try a spooky zombie with a glowing lantern or silly slime instead of blood" loading="lazy">
+    <div><h3><span class="num">2</span>The idea gets checked</h3><p>Only sexual content and gore are refused. Then he gets a friendly nudge instead of pictures, and nothing is drawn. Monsters, battles, toy weapons, characters and scenes are all fine.</p>
+      <div class="behind"><b>Behind the scenes</b>Inkling on the home server reads the idea and answers yes or no, with a kind suggestion. About 2 s. The old word list and the stricter rules (no characters, no weapons, one toy only) were removed on 2026-12-05. With your grown-up login this step is skipped.</div></div></section>
 
   <section class="step"><img src="img/3-wait.jpg" alt="A waiting screen with a spinning orange shape and the text Drawing 4 pictures" loading="lazy">
     <div><h3><span class="num">3</span>4 pictures get drawn</h3><p>He sees what's happening: checking the idea, drawing, checking the pictures.</p>
@@ -184,7 +184,7 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
 
   <section class="step"><img src="img/4-pick.jpg" alt="Pick your favourite screen with four grey clay fox pictures, the second selected, size buttons small medium large, and Make it 3D" loading="lazy">
     <div><h3><span class="num">4</span>He picks his favourite</h3><p>All four passed the picture check. He picks the chunkiest one and a size (longest side 4, 6 or 9 cm).</p>
-      <div class="behind"><b>Behind the scenes</b>Before he saw them, Inkling looked at each picture. Any that weren't a single, friendly toy would have been dropped and never shown. About 5 s for four.</div></div></section>
+      <div class="behind"><b>Behind the scenes</b>Before he saw them, Inkling looked at each picture. Any showing nudity or gore would have been dropped and never shown. About 5 s for four. Skipped on your grown-up login.</div></div></section>
 
   <section class="step"><img src="img/5-result.jpg" alt="Your 3D model screen: an orange 3D fox he can spin, a green box saying ready to print, size buttons and Save for printing" loading="lazy">
     <div><h3><span class="num">5</span>It becomes a 3D model</h3><p>He can spin it around. The coloured box is the green/yellow/red check from his guide.</p>
@@ -195,55 +195,65 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
       <div class="behind"><b>Behind the scenes</b>The files are copied into the KidCAD share on the TrueNAS, which ai-box has mounted. On his Mac, the same share is the Print Box. You open the .3mf in Bambu Studio together and press Print.</div></div></section>
 </div></main>
 
+<section class="band" id="parts"><div class="wrap">
+  <h2>Parts with exact sizes</h2>
+  <p>Pictures can't hit a size: a model from a picture is only right to about a millimetre or two, so a screw hole or a lid won't fit. The second tab builds real CAD parts instead. He (or you) describes the part with sizes in millimetres, and can add a photo of a sketch.</p>
+  <section class="step" style="border-top:0"><img src="img/7-part.jpg" alt="Parts with exact sizes tab: a pokemon card box and a separate lid in 3D, with number boxes for inner length 95, inner width 70, inner depth 40, wall thickness 2, floor 2, lid 2, corner radius 3 and lid clearance 0.25 mm, and an Update button" loading="lazy">
+    <div><h3>What happens</h3><ul>
+      <li>Inkling writes a short CadQuery program (Python that describes the part), using a small library of tested pieces: gears, standoffs, boxes with lids, screw holes and nut traps, D-shaft holes, knobs.</li>
+      <li>The program runs on ai-box in a sealed sandbox: no internet, no view of the home folders or the NAS, 2 minutes and 8 GB at most. If it fails, the error goes back to Inkling to fix (up to 3 tries). Then Inkling looks at a drawing of the result once and corrects what's wrong.</li>
+      <li>He gets a 3D view and number boxes for the main sizes. Changing a number rebuilds the part in seconds. Or he types a change ("make the lid slide on").</li>
+      <li>Save puts <code>.3mf</code>, <code>.stl</code>, <code>.step</code> (for Fusion or FreeCAD), the program and a front/side/top drawing into <code>Parts/</code> on the Print Box.</li></ul>
+      <div class="behind"><b>How good it is</b>In a 10-part test every part built, in 6 to 35 s, and about 7 of 10 were right first time (gear, knob, Pi standoff plate, project box, phone stand, broom bracket). A hose adapter and a pegboard hook needed another try. In the run above he asked for a sliding lid and got a lift-off lid with a lip, the kind of thing a "change it" fixes. There's no content check in this tab: it only makes shapes.</div></div></section>
+</div></section>
+
 <section class="band" id="prompt" style="background:var(--soft)"><div class="wrap">
   <h2>What the drawing model actually gets</h2>
   <p>He only writes the yellow part. The workshop always adds the rest, which is why every picture comes out as a chunky grey clay toy on white: the shape that 3D-prints best.</p>
-  <div class="prompt"><span class="his">a fat penguin standing, wearing a scarf</span><span class="add">, a single 3D printable figurine, full body, centered, three-quarter view, plain white background, solid chunky shape, smooth matte grey clay material, no thin parts, soft studio lighting</span></div>
+  <div class="prompt"><span class="his">a fat penguin standing, wearing a scarf</span><span class="add">, 3D printable model, centered, three-quarter view, plain white background, everything joined into one solid piece, sturdy shapes, smooth matte grey clay material, soft studio lighting</span></div>
   <div class="pics">
     <img src="img/penguin0.jpg" alt="Penguin picture 1" loading="lazy"><img src="img/penguin1.jpg" alt="Penguin picture 2" loading="lazy"><img src="img/penguin2.jpg" alt="Penguin picture 3" loading="lazy"><img src="img/penguin3.jpg" alt="Penguin picture 4" loading="lazy">
     <img class="big" src="img/penguin-3d.jpg" alt="Picture 1 turned into a 3D penguin model with a scarf, front and side views" loading="lazy">
   </div>
-  <p style="margin-top:12px;color:var(--mute);font-size:15px">The 4 pictures from that sentence, and picture 1 as a print-ready 3D model (green, 4 cm).</p>
+  <p style="margin-top:12px;color:var(--mute);font-size:15px">The 4 pictures from that sentence, and picture 1 as a print-ready 3D model (green, 4 cm). These came from the earlier wording, which asked for "a single figurine"; the new one also allows scenes and groups, joined into one piece so it still prints.</p>
 </div></section>
 
 <section class="band" id="safety"><div class="wrap gate">
-  <h2>Five checks between his words and the printer</h2>
+  <h2>Two logins, light checks</h2>
+  <p>On 2026-12-05 you chose light checks for the kids and none for yourself. The page shows which login is in use.</p>
   <figure>
-    <div class="dscroll"><svg viewBox="0 0 1100 250" role="img" aria-label="Five safety gates in a row: word list, Inkling reads the idea, fixed toy style, Inkling looks at each picture, a grown-up presses Print. Examples: a zombie with blood is stopped at the word list; Pikachu and my teacher as a frog are stopped by Inkling's idea check.">
+    <div class="dscroll"><svg viewBox="0 0 1100 345" role="img" aria-label="Kids' login: Inkling reads the idea, fixed style, Inkling looks at each picture, you press Print. Refused examples: a zombie with blood, a severed head on a spike. Allowed examples: pikachu on a skateboard, a soldier with a rifle. Grown-up login: no checks, straight to drawing. Parts tab: no content check, the program runs in a sandbox.">
       <defs><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
       <g font-family="Nunito, sans-serif" font-size="13" fill="currentColor">
-        <line x1="10" y1="70" x2="1085" y2="70" stroke="currentColor" stroke-width="2" marker-end="url(#ag)"/>
-        <text x="10" y="54" font-weight="700">his idea</text>
-        <text x="1085" y="54" text-anchor="end" font-weight="700">toy</text>
-        <g>
-          <rect x="90" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="#e2560b" stroke-width="2.4"/>
-          <text x="165" y="66" text-anchor="middle" font-weight="700">Word list</text><text x="165" y="86" text-anchor="middle">on ai-box</text>
-          <rect x="290" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="#e2560b" stroke-width="2.4"/>
-          <text x="365" y="66" text-anchor="middle" font-weight="700">Inkling reads</text><text x="365" y="86" text-anchor="middle">the idea</text>
-          <rect x="490" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="currentColor" stroke-width="2"/>
-          <text x="565" y="66" text-anchor="middle" font-weight="700">Fixed toy style</text><text x="565" y="86" text-anchor="middle">hidden wording</text>
-          <rect x="690" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="#e2560b" stroke-width="2.4"/>
-          <text x="765" y="66" text-anchor="middle" font-weight="700">Inkling looks at</text><text x="765" y="86" text-anchor="middle">each picture</text>
-          <rect x="890" y="40" width="150" height="60" rx="10" fill="var(--card)" stroke="currentColor" stroke-width="2"/>
-          <text x="965" y="66" text-anchor="middle" font-weight="700">You press</text><text x="965" y="86" text-anchor="middle">Print</text>
-        </g>
-        <line x1="165" y1="100" x2="165" y2="150" stroke="currentColor" stroke-width="1.6" marker-end="url(#ag)"/>
-        <text x="165" y="172" text-anchor="middle">“a zombie with blood”</text>
-        <text x="165" y="190" text-anchor="middle" fill="var(--mute)">stopped instantly</text>
-        <line x1="365" y1="100" x2="365" y2="150" stroke="currentColor" stroke-width="1.6" marker-end="url(#ag)"/>
-        <text x="365" y="172" text-anchor="middle">“pikachu on a skateboard”</text>
-        <text x="365" y="190" text-anchor="middle">“my teacher as a frog”</text>
-        <text x="365" y="208" text-anchor="middle" fill="var(--mute)">stopped, with a kind idea</text>
-        <text x="565" y="172" text-anchor="middle" fill="var(--mute)">always a clay toy</text>
-        <text x="565" y="190" text-anchor="middle" fill="var(--mute)">on a white background</text>
-        <line x1="765" y1="100" x2="765" y2="150" stroke="currentColor" stroke-width="1.6" marker-end="url(#ag)"/>
-        <text x="765" y="172" text-anchor="middle" fill="var(--mute)">odd pictures dropped</text>
-        <text x="765" y="190" text-anchor="middle" fill="var(--mute)">before he sees them</text>
-        <text x="965" y="172" text-anchor="middle" fill="var(--mute)">nothing prints</text>
-        <text x="965" y="190" text-anchor="middle" fill="var(--mute)">without you</text>
+        <text x="10" y="30" font-weight="700" font-size="15">Kids' login (maker)</text>
+        <line x1="10" y1="80" x2="1085" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#ag)"/>
+        <rect x="120" y="50" width="170" height="60" rx="10" fill="var(--card)" stroke="#e2560b" stroke-width="2.4"/>
+        <text x="205" y="76" text-anchor="middle" font-weight="700">Inkling reads</text><text x="205" y="96" text-anchor="middle">the idea</text>
+        <rect x="360" y="50" width="170" height="60" rx="10" fill="var(--card)" stroke="currentColor" stroke-width="2"/>
+        <text x="445" y="76" text-anchor="middle" font-weight="700">Fixed clay style</text><text x="445" y="96" text-anchor="middle">hidden wording</text>
+        <rect x="600" y="50" width="170" height="60" rx="10" fill="var(--card)" stroke="#e2560b" stroke-width="2.4"/>
+        <text x="685" y="76" text-anchor="middle" font-weight="700">Inkling looks at</text><text x="685" y="96" text-anchor="middle">each picture</text>
+        <rect x="840" y="50" width="170" height="60" rx="10" fill="var(--card)" stroke="currentColor" stroke-width="2"/>
+        <text x="925" y="76" text-anchor="middle" font-weight="700">You press</text><text x="925" y="96" text-anchor="middle">Print</text>
+        <text x="205" y="134" text-anchor="middle" fill="var(--mute)">refused:</text>
+        <text x="205" y="152" text-anchor="middle">“a zombie with blood”</text>
+        <text x="205" y="170" text-anchor="middle">“a severed head on a spike”</text>
+        <text x="445" y="134" text-anchor="middle" fill="var(--mute)">same clay look</text>
+        <text x="445" y="152" text-anchor="middle" fill="var(--mute)">on a white background</text>
+        <text x="205" y="196" text-anchor="middle" fill="var(--mute)">allowed:</text>
+        <text x="205" y="214" text-anchor="middle">“pikachu on a skateboard”</text>
+        <text x="205" y="232" text-anchor="middle">“a soldier with a rifle”</text>
+        <text x="685" y="134" text-anchor="middle" fill="var(--mute)">nudity or gore dropped</text>
+        <text x="685" y="152" text-anchor="middle" fill="var(--mute)">before he sees it</text>
+        <text x="925" y="134" text-anchor="middle" fill="var(--mute)">nothing prints</text>
+        <text x="925" y="152" text-anchor="middle" fill="var(--mute)">without you</text>
+        <text x="10" y="270" font-weight="700" font-size="15">Grown-up login (grownup)</text>
+        <line x1="10" y1="296" x2="1085" y2="296" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ag)"/>
+        <text x="445" y="320" text-anchor="middle" fill="var(--mute)">no checks: straight to drawing</text>
+        <text x="10" y="341" fill="var(--mute)">Parts tab, both logins: no content check; the program it writes runs sealed off (no internet, no files outside its folder).</text>
       </g>
     </svg></div>
-    <figcaption>Orange boxes are automatic checks. If Inkling can't be reached, the workshop refuses to draw anything (it fails closed). These examples are real answers from the test.</figcaption>
+    <figcaption>Orange boxes are automatic checks. On his login, if Inkling can't be reached, nothing is drawn (it fails closed). The examples are real answers from the new rules.</figcaption>
   </figure>
 </div></section>
 
@@ -265,29 +275,30 @@ code{background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anyw
       <tr><td><code>sleepy-fox 3D preview.png</code></td><td>Front and side views of the model</td><td>Preview</td></tr>
     </tbody>
   </table></div>
-  </div></section>
+  <p style="margin-top:12px">Parts go to <code>Parts/2026-12-05 pokemon-card-box/</code>: the <code>.3mf</code> and <code>.stl</code> to print, a <code>.step</code> for Fusion or FreeCAD, the CadQuery program, the settings he chose, a front/side/top drawing and what he asked for.</p>
+</div></section>
 
 <section class="band" id="grownups" style="background:var(--soft)"><div class="wrap">
   <h2>For you</h2>
   <div class="grid2">
     <div class="card"><h3>Set up his Mac</h3><ul>
-      <li>Bookmark <code>http://ai-box:8090</code> and save the login in the browser. User <code>maker</code>; the password is <code>MAKER_PASS</code> in <code>/etc/maker-workshop.env</code>.</li>
+      <li>Bookmark <code>http://ai-box:8090</code> and save the login in the browser. User <code>maker</code>; the password is <code>MAKER_PASS</code> in <code>/etc/maker-workshop.env</code>. Your own login is <code>grownup</code> (<code>ADMIN_PASS</code> in the same file): no checks, so keep it off his Mac.</li>
       <li>Finder → Go → Connect to Server → <code>smb://nas/KidCAD</code>. Add it to the sidebar and rename it in your head to Print Box.</li>
       <li>Install Bambu Studio and add the P2S.</li></ul></div>
     <div class="card"><h3>Keep an eye on it</h3><ul>
-      <li>Every idea, every check result and every save is logged: ai-box <code>~/maker/data/log.jsonl</code>. Pictures Inkling blocked are kept there for you, never shown to him.</li>
+      <li>Every idea, part request, check result and save is logged with the login that did it: ai-box <code>~/maker/data/log.jsonl</code>. Pictures Inkling blocked are kept there for you, never shown to him.</li>
       <li>Work-in-progress is deleted after 14 days; saved models stay on the NAS.</li>
       <li>Homepage has a Maker Workshop tile with a health check.</li></ul></div>
     <div class="card"><h3>If something breaks</h3><ul>
       <li>"The workshop got stuck": <code>sudo systemctl restart maker-workshop comfyui</code> on ai-box.</li>
-      <li>Ideas all refused: Inkling (the <code>strata-inkling</code> service on the home server) is probably down.</li>
+      <li>Ideas all refused, or parts never finish: Inkling (the <code>strata-inkling</code> service on the home server) is probably down.</li>
       <li>ComfyUI's own editor is localhost-only now: <code>ssh -L 8188:localhost:8188 ai-box</code>, then open <code>http://localhost:8188</code>.</li></ul></div>
   </div>
 </div></section>
 
 <script>
 {
-const B=[["Check the words",3,"or"],["Draw 4 pictures",6,""],["Check the pictures",5,"or"],["He picks one",0,"kid"],["Build the 3D model",22,""],["Print-prep",20,""],["Save",0.5,""]];
+const B=[["Check the words",2,"or"],["Draw 4 pictures",6,""],["Check the pictures",5,"or"],["He picks one",0,"kid"],["Build the 3D model",22,""],["Print-prep",20,""],["Save",0.5,""]];
 const max=22,el=document.getElementById("bars");
 el.innerHTML=B.map(([n,s,c])=>`<div class="bar"><span>${n}</span><span class="t"><i class="${c}" style="width:${c==="kid"?100:Math.max(s/max*100,2)}%"></i></span><span class="s">${c==="kid"?"his time":s<1?"<1 s":s+" s"}</span></div>`).join("");
 }

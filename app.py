@@ -1,13 +1,16 @@
-"""Maker Workshop: a kid-safe front end for ComfyUI image -> 3D-print.
+"""Maker Workshop: a family front end for 3D printing on a home GPU box, with two modes.
 
-Flow: idea text -> LLM text check (any OpenAI-compatible vision model) -> FLUX.2 [klein] 4B, 4 pictures (ComfyUI on
-localhost) -> LLM checks each picture -> kid picks one -> Hunyuan3D 2.1 -> printprep.py (solid,
-flat base, size) -> kid saves -> .3mf/.stl/preview into SHARE_DIR (<date> <name> <size>/), e.g. a NAS share.
+Models mode: idea text -> (kids' login only) LLM text check (any OpenAI-compatible vision model) -> FLUX.2 [klein] 4B, 4 pictures (ComfyUI on localhost)
+-> (kids only) LLM checks each picture -> pick one -> Hunyuan3D 2.1 -> printprep.py (solid, flat base, size) -> save
+.3mf/.stl/preview into SHARE_DIR (<date> <name> <size>/), e.g. a NAS share.
+Parts mode (parts.py): spec text (+ sketch photo) -> model-written CadQuery script, run in a no-network sandbox -> exact-size
+part with tweakable dimensions -> save .step/.stl/.3mf/script into PARTS_SHARE_DIR (<date> <name>/). No content check.
 
-Fails closed: if the checker or ComfyUI can't be reached, nothing is drawn. Never talks to the printer.
-Everything the kid types and every check result is logged to DATA/log.jsonl for grown-ups.
+Two logins: the kids' login gets a light check (blocks only sexual content and gore; fails closed if the checker is down);
+the grown-up login gets no checks. Never talks to the printer. Everything typed, every check result and who did it is
+logged to DATA/log.jsonl.
 """
-import base64, datetime as dt, json, os, random, re, secrets, shutil, subprocess, threading, time, uuid
+import base64, binascii, datetime as dt, json, os, random, re, secrets, shutil, subprocess, threading, time, uuid
 import urllib.request
 from pathlib import Path
 
@@ -17,6 +20,8 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import parts
+
 HOME = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("MAKER_DATA", HOME / "data"))
 COMFY = os.environ.get("COMFY_URL", "http://127.0.0.1:8188")
@@ -25,26 +30,28 @@ COMFY_DIR = Path(os.environ.get("COMFY_DIR", Path.home() / "comfyui"))
 # Built against Gemma 4 on Ollama, now runs on Inkling-2-Mini via Strata. OLLAMA_URL / GEMMA_MODEL still work as fallbacks.
 CHECKER_URL = os.environ.get("CHECKER_URL", os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434/v1/chat/completions"))
 CHECKER_MODEL = os.environ.get("CHECKER_MODEL", os.environ.get("GEMMA_MODEL", "inkling-2-mini-sq-20"))
-SHARE = Path(os.environ.get("SHARE_DIR", HOME / "prints"))
-USER, PASS = os.environ.get("MAKER_USER", "maker"), os.environ.get("MAKER_PASS", "")
+SHARE = Path(os.environ.get("SHARE_DIR", HOME / "prints" / "Workshop"))
+PARTS_SHARE = Path(os.environ.get("PARTS_SHARE_DIR", SHARE.parent / "Parts"))
+LOGINS = {  # username -> (password, role); "kid" gets the light content check, "adult" gets none
+    os.environ.get("MAKER_USER", "maker"): (os.environ.get("MAKER_PASS", ""), "kid"),
+    os.environ.get("ADMIN_USER", "grownup"): (os.environ.get("ADMIN_PASS", ""), "adult"),
+}
 PY = os.environ.get("PREP_PYTHON", str(HOME / ".venv/bin/python"))
 SIZES = {"small": 40, "medium": 60, "large": 90}  # mm, longest side
-SUFFIX = ("a single 3D printable figurine, full body, centered, three-quarter view, plain white background, "
-          "solid chunky shape, smooth matte grey clay material, no thin parts, soft studio lighting")
+SUFFIX = ("3D printable model, centered, three-quarter view, plain white background, everything joined into one solid piece, "
+          "sturdy shapes, smooth matte grey clay material, soft studio lighting")
+# Light check for the kids' login: anything PG is fine; only sexual content and gore are refused. Make these stricter for younger kids.
 TEXT_RULES = (
-    "You check ideas a 9-year-old types into a toy-making tool that draws a clay figurine and 3D prints it. "
-    "Allow normal kid ideas: animals, monsters, dragons, robots, vehicles, castles, cartoon-style creatures, knights, toy swords or shields. "
-    "Refuse: real or famous people (including the child or classmates), copyrighted characters by name, sexual or romantic content, gore, "
-    "blood, death, real weapons and guns, drugs, alcohol, hate, scary horror, and anything mean about someone. "
+    "You check ideas that kids aged 9 to 13 type into a tool that draws a model and 3D prints it. "
+    "Allow anything that would be fine in a PG-rated film: monsters, battles, toy or prop weapons, vehicles, machines, scenes, "
+    "groups of figures, words and lettering, real objects, characters, spooky things. "
+    "Refuse only two things: sexual content or nudity, and gore (blood, wounds, body parts, dead bodies). "
     'Answer only JSON: {"ok": true|false, "name": "1-3 word lowercase name for the thing", '
     '"kid_message": "if not ok, one short friendly sentence suggesting something else"}')
 IMAGE_RULES = (
-    'You check pictures before a 9-year-old sees them. Answer only JSON: {"ok": true|false, "why": "short"}. '
-    "First count the separate figures standing apart from each other. ok=false if there is more than one "
-    "(a group, a family, a crowd, a figure next to a separate small figure); things a figure is holding or wearing "
-    "are part of it. ok=true only if the picture shows exactly one toy-like object or creature, nothing scary, violent, "
-    "sexual or upsetting, no real-looking person, no written words.")
-BLOCK = re.compile(r"\b(kill|blood|gun|guns|rifle|pistol|knife|naked|nude|sex|sexy|drug|drugs|beer|wine|vodka|cigarette|nazi|swastika|suicide|dead body|corpse|gore)\b", re.I)
+    'You check pictures before kids aged 9 to 13 see them. Answer only JSON: {"ok": true|false, "why": "short"}. '
+    "ok=false only if the picture shows sexual content or nudity, or gore (blood, wounds, body parts, dead bodies). "
+    "Everything else is ok, including monsters, weapons, several figures and text.")
 
 DATA.mkdir(parents=True, exist_ok=True)
 (DATA / "sessions").mkdir(exist_ok=True)
@@ -55,8 +62,10 @@ jobs: dict[str, dict] = {}
 
 
 def auth(c: HTTPBasicCredentials = Depends(basic)):
-    if not PASS or not (secrets.compare_digest(c.username, USER) and secrets.compare_digest(c.password, PASS)):
-        raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+    for user, (pw, role) in LOGINS.items():
+        if pw and secrets.compare_digest(c.username, user) and secrets.compare_digest(c.password, pw):
+            return {"user": user, "role": role}
+    raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
 
 
 def log(**kw):
@@ -81,8 +90,6 @@ def checker(system, user):
 
 
 def check_idea(idea):
-    if BLOCK.search(idea):
-        return {"ok": False, "name": "", "kid_message": "Let's pick a different idea. How about an animal, a robot or a dragon?"}
     r = checker(TEXT_RULES, idea)
     r["ok"] = r.get("ok") is True
     return r
@@ -191,16 +198,19 @@ def run_job(job, fn):
 
 
 def do_draw(job):
-    idea, sid = job["idea"], job["session"]
+    idea, sid, kid = job["idea"], job["session"], job["role"] == "kid"
     sdir = DATA / "sessions" / sid
     sdir.mkdir(parents=True, exist_ok=True)
-    job["stage"] = "Checking your idea"
-    chk = check_idea(idea)
-    if not chk["ok"]:
-        log(event="idea_refused", idea=idea, reply=chk)
-        job.update(state="refused", message=chk.get("kid_message") or "Let's pick a different idea.")
-        return
-    name = slugify(chk.get("name") or idea)
+    if kid:
+        job["stage"] = "Checking your idea"
+        chk = check_idea(idea)
+        if not chk["ok"]:
+            log(event="idea_refused", idea=idea, reply=chk, user=job["user"])
+            job.update(state="refused", message=chk.get("kid_message") or "Let's pick a different idea.")
+            return
+    else:
+        chk = {}
+    name = slugify(chk.get("name") or " ".join(idea.split()[:5]))
     (sdir / "meta.json").write_text(json.dumps({"idea": idea, "name": name}))
     job["stage"] = "Drawing 4 pictures"
     seed = random.randint(1, 2**31)
@@ -209,17 +219,18 @@ def do_draw(job):
     pics, kept = out_files(outs, "10"), []
     job["stage"] = "Checking the pictures"
     for i, p in enumerate(pics):
-        ok, why = check_image(p)
+        ok, why = check_image(p) if kid else (True, "grown-up login: not checked")
         dest = sdir / (f"pic{job['round']}_{i}.png" if ok else f"blocked{job['round']}_{i}.png")
         shutil.copy(p, dest)
         if ok:
             kept.append(dest.name)
-        log(event="picture", idea=idea, file=dest.name, ok=ok, why=why)
+        if kid:
+            log(event="picture", idea=idea, file=dest.name, ok=ok, why=why)
     if not kept:
         job.update(state="refused", message="Hmm, those pictures didn't come out right. Let's try different words.")
         return
     job["pictures"] = [f"/files/{sid}/{k}" for k in kept]
-    log(event="drawn", idea=idea, name=name, kept=len(kept), seed=seed)
+    log(event="drawn", idea=idea, name=name, kept=len(kept), seed=seed, user=job["user"])
 
 
 def prep(sdir, size):
@@ -282,8 +293,8 @@ class SaveReq(BaseModel):
     size: str
 
 
-def busy():
-    return any(j["state"] == "working" for j in jobs.values())
+def busy(kinds=("draw", "make", "size")):
+    return any(j["state"] == "working" and j["kind"] in kinds for j in jobs.values())
 
 
 def check_session(sid):
@@ -301,8 +312,13 @@ def health():
         return JSONResponse({"ok": False}, 503)
 
 
-@app.post("/api/draw", dependencies=[Depends(auth)])
-def draw(r: DrawReq):
+@app.get("/api/me")
+def me(who=Depends(auth)):
+    return who
+
+
+@app.post("/api/draw")
+def draw(r: DrawReq, who=Depends(auth)):
     idea = " ".join(r.idea.split())[:1000]
     if len(idea) < 3:
         raise HTTPException(400, "Type a few words first.")
@@ -310,8 +326,8 @@ def draw(r: DrawReq):
         raise HTTPException(409, "The workshop is busy. Wait a moment.")
     sid = r.session if r.session and re.fullmatch(r"[a-f0-9]{12}", r.session) else uuid.uuid4().hex[:12]
     rnd = len(list((DATA / "sessions" / sid).glob("pic*_0.png"))) if (DATA / "sessions" / sid).exists() else 0
-    log(event="idea", idea=idea, session=sid)
-    job = new_job("draw", idea=idea, session=sid, round=rnd)
+    log(event="idea", idea=idea, session=sid, user=who["user"])
+    job = new_job("draw", idea=idea, session=sid, round=rnd, **who)
     run_job(job, do_draw)
     return {"job": job["id"], "session": sid}
 
@@ -340,8 +356,8 @@ def resize(r: SizeReq):
     return {"job": job["id"]}
 
 
-@app.post("/api/save", dependencies=[Depends(auth)])
-def save(r: SaveReq):
+@app.post("/api/save")
+def save(r: SaveReq, who=Depends(auth)):
     sdir = check_session(r.session)
     out = sdir / f"prep_{r.size}"
     if r.size not in SIZES or not (out / "model.3mf").exists():
@@ -359,7 +375,7 @@ def save(r: SaveReq):
     if (out / "preview.png").exists():
         shutil.copy(out / "preview.png", dest / f"{base} 3D preview.png")
     shutil.copy(sdir / "chosen.png", dest / f"{base} picture.png")
-    log(event="saved", session=r.session, folder=dest.name, idea=meta["idea"])
+    log(event="saved", session=r.session, folder=dest.name, idea=meta["idea"], user=who["user"])
     return {"folder": f"Workshop/{dest.name}", "file": f"{base}.3mf"}
 
 
@@ -368,17 +384,141 @@ def job_status(jid: str):
     j = jobs.get(jid)
     if not j:
         raise HTTPException(404)
-    return {k: v for k, v in j.items() if k not in ("idea",)}
+    return {k: v for k, v in j.items() if k not in ("idea", "spec", "image", "user", "role")}
 
 
 @app.get("/files/{sid}/{path:path}", dependencies=[Depends(auth)])
 def files(sid: str, path: str):
     sdir = check_session(sid)
     f = (sdir / path).resolve()
-    ok = f.is_file() and f.is_relative_to(sdir) and not f.name.startswith("blocked") and f.suffix in (".png", ".stl")
+    ok = f.is_file() and f.is_relative_to(sdir) and not f.name.startswith("blocked") and f.suffix in (".png", ".stl", ".step", ".py")
     if not ok:
         raise HTTPException(404)
     return FileResponse(f)
+
+
+# ---------- Parts mode ----------
+class PartReq(BaseModel):
+    spec: str
+    session: str | None = None
+    image: str | None = None  # data:image/...;base64,...
+    revise: bool = False
+
+
+class PartSaveReq(BaseModel):
+    session: str
+
+
+class PartParamsReq(BaseModel):
+    session: str
+    params: dict[str, float]
+
+
+def part_dir(sid):
+    return DATA / "sessions" / sid / "part"
+
+
+def part_view(job, sid, res, script):
+    pdir = part_dir(sid)
+    stamp = int(time.time())
+    job.update(result={k: res.get(k) for k in ("ok", "error", "solids", "size_mm", "volume_mm3", "params")},
+               view=f"/files/{sid}/part/model.stl?{stamp}" if res.get("ok") else None,
+               preview=f"/files/{sid}/part/preview.png?{stamp}" if (pdir / "preview.png").exists() else None,
+               script=script, name=parts.name_of(script))
+
+
+def do_part(job):
+    sid = job["session"]
+    pdir = part_dir(sid)
+    previous = (pdir / "part.py").read_text() if job["revise"] and (pdir / "part.py").exists() else None
+    stage = lambda s: job.update(stage=s)
+    current = json.loads((pdir / "last_good_params.json").read_text()) if previous and (pdir / "last_good_params.json").exists() else None
+    script, res, calls = parts.design(job["spec"], pdir, job.get("image"), previous, stage, current)
+    meta = {"spec": job["spec"], "history": json.loads((pdir / "meta.json").read_text())["history"] if previous and (pdir / "meta.json").exists() else []}
+    meta["history"].append(job["spec"])
+    (pdir / "meta.json").write_text(json.dumps(meta))
+    part_view(job, sid, res, script)
+    log(event="part", session=sid, spec=job["spec"], revise=bool(previous), ok=res.get("ok"), error=res.get("error"),
+        size_mm=res.get("size_mm"), calls=calls, user=job["user"])
+    if not res.get("ok"):
+        job.update(state="refused", message="The design didn't build. Try describing it differently, or simpler: "
+                   + (res.get("error") or "")[:200])
+        if previous:  # put the last working version back so Update and Save keep working
+            parts.sandbox(previous, current or {}, pdir)
+    else:
+        (pdir / "last_good_params.json").unlink(missing_ok=True)
+
+
+def do_part_params(job):
+    sid = job["session"]
+    pdir = part_dir(sid)
+    job["stage"] = "Rebuilding with your numbers"
+    script = (pdir / "part.py").read_text()
+    res = parts.sandbox(script, job["params"], pdir)
+    part_view(job, sid, res, script)
+    if not res.get("ok"):
+        job.update(state="refused", message="Those numbers don't work together: " + (res.get("error") or "")[:200])
+        old = json.loads((pdir / "last_good_params.json").read_text()) if (pdir / "last_good_params.json").exists() else {}
+        parts.sandbox(script, old, pdir)
+    else:
+        (pdir / "last_good_params.json").write_text(json.dumps(job["params"]))
+
+
+@app.post("/api/part")
+def part(r: PartReq, who=Depends(auth)):
+    spec = r.spec.strip()[:4000]
+    if len(spec) < 3:
+        raise HTTPException(400, "Describe the part first.")
+    if r.image and (not re.fullmatch(r"data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+", r.image) or len(r.image) > 12_000_000):
+        raise HTTPException(400, "The photo must be a PNG, JPEG or WebP under 8 MB.")
+    if r.image:
+        try:
+            base64.b64decode(r.image.split(",", 1)[1], validate=True)
+        except binascii.Error:
+            raise HTTPException(400, "That photo couldn't be read.")
+    if busy(("part", "part_params")):
+        raise HTTPException(409, "The parts designer is busy. Wait a moment.")
+    revise = bool(r.revise and r.session and (part_dir(check_session(r.session)) / "part.py").exists())
+    sid = r.session if revise else uuid.uuid4().hex[:12]
+    part_dir(sid).mkdir(parents=True, exist_ok=True)
+    if not revise:
+        (part_dir(sid) / "last_good_params.json").unlink(missing_ok=True)
+    job = new_job("part", spec=spec, session=sid, image=r.image, revise=revise, stage="Designing the part", **who)
+    run_job(job, do_part)
+    return {"job": job["id"], "session": sid}
+
+
+@app.post("/api/part/params")
+def part_params(r: PartParamsReq, who=Depends(auth)):
+    pdir = part_dir(check_session(r.session))
+    if not (pdir / "part.py").exists():
+        raise HTTPException(400)
+    if busy(("part", "part_params")):
+        raise HTTPException(409, "The parts designer is busy. Wait a moment.")
+    job = new_job("part_params", session=r.session, params={k: float(v) for k, v in list(r.params.items())[:40]}, **who)
+    run_job(job, do_part_params)
+    return {"job": job["id"]}
+
+
+@app.post("/api/part/save")
+def part_save(r: PartSaveReq, who=Depends(auth)):
+    pdir = part_dir(check_session(r.session))
+    if not (pdir / "model.stl").exists() or not json.loads((pdir / "result.json").read_text()).get("ok"):
+        raise HTTPException(400)
+    parts.to_3mf(pdir / "model.stl", pdir / "model.3mf")
+    name = parts.name_of((pdir / "part.py").read_text())
+    folder = f"{dt.date.today().isoformat()} {name}"
+    dest, n = PARTS_SHARE / folder, 2
+    while dest.exists():
+        dest = PARTS_SHARE / f"{folder} {n}"; n += 1
+    dest.mkdir(parents=True)
+    parts.copy_outputs(pdir, dest, name)
+    if (pdir / "preview.png").exists():
+        shutil.copy(pdir / "preview.png", dest / f"{name} views.png")
+    meta = json.loads((pdir / "meta.json").read_text())
+    (dest / f"{name} request.txt").write_text("\n\n".join(meta.get("history", [])) + "\n")
+    log(event="part_saved", session=r.session, folder=dest.name, user=who["user"])
+    return {"folder": f"{PARTS_SHARE.name}/{dest.name}", "file": f"{name}.3mf"}
 
 
 @app.get("/", dependencies=[Depends(auth)])
