@@ -1,22 +1,59 @@
-# Maker Workshop
+<p align="center">
+  <img src="docs/img/hero.png" alt="Maker Workshop: type an idea, pick a picture, spin it in 3D, get a file that's ready for the 3D printer. A clay-style turtle picture next to its orange 3D model." width="880">
+</p>
 
-A family web page for 3D printing, running entirely on a home network. It has two tabs:
+<p align="center">
+  <img src="https://img.shields.io/badge/license-MIT-047857" alt="License: MIT">
+  <img src="https://img.shields.io/badge/python-3.13-1d4ed8?logo=python&logoColor=white" alt="Python 3.13">
+  <img src="https://img.shields.io/badge/FastAPI-✓-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/ComfyUI-FLUX.2%20klein-e3560c" alt="ComfyUI with FLUX.2 klein">
+  <img src="https://img.shields.io/badge/3D-Hunyuan3D%202.1-7c3aed" alt="Hunyuan3D 2.1">
+  <img src="https://img.shields.io/badge/CAD-CadQuery-f59e0b" alt="CadQuery">
+  <img src="https://img.shields.io/badge/runs-on%20your%20LAN-137c60" alt="Runs on your LAN">
+  <img src="https://img.shields.io/badge/cloud-none-047857" alt="Cloud: none">
+</p>
 
-- **Models from a picture.** A kid types *"a sleepy fox curled up in a ball"*, picks one of four pictures,
-  spins the 3D model and saves a print-ready `.3mf` to a shared folder.
-- **Parts with exact sizes.** Anyone describes a part with millimetres (*"project box 100 x 60 x 35 mm with
-  a lid and M3 standoffs"*). An LLM writes a [CadQuery](https://github.com/CadQuery/cadquery) script, which
-  runs in a sandbox, and you get a part with editable dimensions as `.step`, `.stl` and `.3mf`.
+# 🧊 Maker Workshop
 
-A grown-up opens the file in the slicer and presses Print.
+A family web page for 3D printing, running entirely on a home network and one GPU. Kids type an idea,
+pick one of four pictures, spin the 3D model and save a print-ready `.3mf`. Grown-ups (and kids) can also
+describe a part with exact millimetres and get real, editable CAD back.
 
-| Pick a picture | Spin the model, save it |
+- 🎨 **Models from a picture.** *"a happy turtle with a little backpack"* → 4 clay-style pictures in ~5 s
+  → pick one → a solid, flat-bottomed, watertight mesh in under a minute.
+- 📐 **Parts with exact sizes.** *"desk organizer, 120 × 80 × 60 mm, three compartments"* → an LLM writes a
+  [CadQuery](https://github.com/CadQuery/cadquery) script, it runs in a sandbox, and you get `.step`, `.stl`
+  and `.3mf` with number boxes for every dimension.
+- 🛡️ **Kid-safe by default.** On the kids' logins an LLM checks every idea and every picture; if the
+  checker is down, nothing gets drawn. A grown-up login skips the checks.
+- 🏠 **Nothing leaves the house.** ComfyUI, the models and the checker all run locally. The workshop never
+  talks to the printer: a grown-up opens the file in the slicer and presses Print.
+
+> **Status:** this ran at home for my kids in December 2026 and has now been retired: they've moved on
+> to [Tinkercad](https://www.tinkercad.com) to learn to design things themselves. The code is here, MIT
+> licensed, for anyone with a GPU and a 3D printer who wants to run their own.
+
+## 📸 A tour
+
+| 1. Log in | 2. Type an idea |
 |---|---|
-| ![Four clay-style fox pictures to choose from](explainer/img/4-pick.jpg) | ![The chosen fox as a 3D model, marked ready to print](explainer/img/5-result.jpg) |
+| ![Login card with Name and Password fields on a green grid background](docs/img/login.png) | ![The idea box with "a happy turtle with a little backpack" typed in](docs/img/idea.png) |
+| **3. Pick your favourite** | **4. Spin it, save it** |
+| ![Four clay-style turtle pictures with backpacks, plus Small, Medium and Large size buttons](docs/img/pick.png) | ![The chosen turtle as an orange 3D model, with a green "Ready to print!" verdict and a Save for printing button](docs/img/result.png) |
+
+**Parts with exact sizes:** describe it, tweak the numbers, save.
+
+<p align="center"><img src="docs/img/part.png" alt="Parts tab: a three-compartment desk organizer in 3D with number boxes for length, width, height, wall thickness and compartment count" width="640"></p>
+
+## 🦊 Things the kids made with it
+
+Every one of these went from a typed idea to a printable model in about a minute:
+
+<p align="center"><img src="docs/img/kid-gallery.jpg" alt="Eight clay-style pictures the kids picked: a fox, an orca, a fluffy white owl, a monster truck, a knight on a horse, a dragon, a bald eagle and a Christmas star" width="880"></p>
 
 **How it works, with diagrams and real screens:** open [`explainer/index.html`](explainer/index.html).
 
-## The flow
+## 🔀 The flow
 
 ![Swimlane diagram of the Maker Workshop models flow: the kid types an idea; on the kids' login an LLM checks the idea for sexual content and gore (refused ideas get a friendly nudge and nothing is drawn), the grown-up login skips the checks; the workshop adds a fixed clay-toy style; ComfyUI draws 4 pictures with FLUX.2 [klein] 4B; on the kids' login the LLM checks each picture; the kid picks one and a size; ComfyUI cuts it out and builds a mesh with Hunyuan3D 2.1; print-prep makes it a solid with a flat base and a green, yellow or red verdict; the kid spins it and saves; the files land in the shared Print Box folder and a grown-up prints](docs/flow.png)
 
@@ -25,7 +62,7 @@ A grown-up opens the file in the slicer and presses Print.
 Measured on an RTX 5090: idea check ~2 s, 4 pictures ~5 s, picture checks ~5 s, 3D mesh ~22 s,
 print-prep ~20 s. About a minute from idea to a saved model.
 
-## Why it's built this way
+## 🧠 Why it's built this way
 
 - **Raw image-to-3D meshes aren't printable.** All the models tried (Hunyuan3D 2.1, TRELLIS.2,
   Pixal3D) emit triangle soup: thousands of loose pieces with mixed winding. "Keep the largest
@@ -47,7 +84,7 @@ print-prep ~20 s. About a minute from idea to a saved model.
 - **One job at a time** on the GPU. A second request gets "The workshop is busy." Parts jobs have their
   own queue of one and don't use the GPU.
 
-## Parts with exact sizes
+## 📐 Parts with exact sizes
 
 A picture can't hit a size, so the second tab writes real CAD instead (`parts.py`):
 
@@ -73,7 +110,7 @@ needed another try). Before `makerlib.py` existed, gears and standoffs came out 
 keeps failing, a helper there fixes it better than a bigger model did (Qwen3.8-27B wasn't better here).
 There's no content check in this tab; it only makes geometry.
 
-## Setup
+## 🚀 Setup
 
 You need:
 - An NVIDIA GPU with ~24 GB free (built on a 5090).
@@ -112,7 +149,7 @@ curl -s localhost:8090/health             # {"ok":true}
 `python printprep.py model.glb out/ --height 60 --longest --view-stl` writes `model.3mf`,
 `model.stl`, `preview.png` and `metrics.json`.
 
-## Tuning
+## 🎛️ Tuning
 
 - **What's allowed on the kids' login:** `TEXT_RULES` and `IMAGE_RULES` at the top of `app.py`. The
   default refuses only sexual content and gore, and suggests something else ("try a spooky zombie with a
@@ -125,11 +162,15 @@ curl -s localhost:8090/health             # {"ok":true}
   - red: not watertight, more than one body, or more than 20% thin walls.
   - yellow: doesn't stand on its own, more than 5% thin walls, or a gap of 2 mm or more had to be closed.
 
-## Notes
+## 📝 Notes
 
 - Hunyuan3D 2.1 has its own licence (Tencent Hunyuan 3D 2.1 Community License), which excludes the EU,
   UK and South Korea. Check it before you use it.
 - Nothing has been checked here for any use beyond a family's home network. Logins use a form and a
   signed 30-day session cookie (HttpOnly, SameSite=Lax) over plain HTTP, which is fine on a LAN; don't
   expose it to the internet. The header has a Log out button so a grown-up can switch logins on a kid's laptop.
-- Code is MIT (see `LICENSE`). `static/vendor/` is three.js (MIT).
+- Code is MIT (see `LICENSE`). `static/vendor/` is three.js (MIT, see `NOTICE`).
+
+---
+
+<p align="center">Made at home by <a href="https://prathamesh.dev">Prathamesh Shetye</a> and two young makers. 🖨️</p>
